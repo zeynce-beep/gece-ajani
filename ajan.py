@@ -1,497 +1,879 @@
 import os
 import re
-import html
 import json
 import time
+import html
 import smtplib
 import urllib.parse
 import urllib.request
 import urllib.error
 import xml.etree.ElementTree as ET
-from html.parser import HTMLParser
+
 from datetime import datetime, timezone, timedelta
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 
-USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36"
+USER_AGENT = "AcademicLiteratureAgent/1.0 (mailto:academic-agent@example.com)"
 TZ_TR = timezone(timedelta(hours=3))
 
 source_status = []
 used_models = []
 
-class HTMLTextExtractor(HTMLParser):
-    def __init__(self):
-        super().__init__()
-        self.result = []
-        self.skip = False
 
-    def handle_starttag(self, tag, attrs):
-        if tag.lower() in ["script", "style", "noscript", "svg", "nav", "footer", "header"]:
-            self.skip = True
-        elif tag.lower() in ["p", "br", "div", "li", "h1", "h2", "h3", "h4", "tr"]:
-            self.result.append(" ")
+# --------------------------------------------------
+# GENEL YARDIMCI FONKSIYONLAR
+# --------------------------------------------------
 
-    def handle_endtag(self, tag):
-        if tag.lower() in ["script", "style", "noscript", "svg", "nav", "footer", "header"]:
-            self.skip = False
+def fetch_json(url, timeout=40):
+    request = urllib.request.Request(
+        url,
+        headers={
+            "User-Agent": USER_AGENT,
+            "Accept": "application/json"
+        }
+    )
 
-    def handle_data(self, data):
-        if not self.skip:
-            self.result.append(data)
+    with urllib.request.urlopen(request, timeout=timeout) as response:
+        return json.loads(response.read().decode("utf-8"))
 
-    def get_text(self):
-        text = "".join(self.result)
-        text = re.sub(r"\s+", " ", text)
-        return text.strip()
-
-def strip_html(html_str):
-    if not html_str:
-        return ""
-    parser = HTMLTextExtractor()
-    try:
-        parser.feed(html_str)
-        return parser.get_text()
-    except Exception:
-        clean = re.sub(r"<[^>]+>", " ", html_str)
-        return re.sub(r"\s+", " ", clean).strip()
-
-def fetch_url(url, headers=None, timeout=30, retries=2):
-    req_headers = {"User-Agent": USER_AGENT}
-    if headers:
-        req_headers.update(headers)
-    
-    req = urllib.request.Request(url, headers=req_headers)
-    for attempt in range(retries + 1):
-        try:
-            with urllib.request.urlopen(req, timeout=timeout) as response:
-                return response.read()
-        except Exception as e:
-            if attempt == retries:
-                raise e
-            time.sleep(2)
-
-def fetch_web_page_text(url):
-    try:
-        raw_bytes = fetch_url(url, timeout=30, retries=2)
-        if "/eskiler/" in url:
-            try:
-                content = raw_bytes.decode("windows-1254")
-            except Exception:
-                content = raw_bytes.decode("utf-8", errors="replace")
-        else:
-            try:
-                content = raw_bytes.decode("utf-8")
-            except UnicodeDecodeError:
-                content = raw_bytes.decode("windows-1254", errors="replace")
-        
-        plain_text = strip_html(content)
-        return plain_text[:1500]
-    except Exception as e:
-        print(f"Uyarı: Sayfa metni alınamadı ({url}): {e}", flush=True)
-        return ""
 
 def load_interest_areas():
     if not os.path.exists("ilgi_alanlari.txt"):
         return []
+
     with open("ilgi_alanlari.txt", "r", encoding="utf-8") as f:
-        return [line.strip() for line in f if line.strip()]
+        return [
+            line.strip()
+            for line in f
+            if line.strip() and not line.strip().startswith("#")
+        ]
 
-def load_custom_rss_sources():
+
+def load_sources():
+    sources = []
+
     if not os.path.exists("kaynaklar.txt"):
-        return []
-    with open("kaynaklar.txt", "r", encoding="utf-8") as f:
-        return [line.strip() for line in f if line.strip()]
+        return sources
 
-def get_seen_urls(github_repo, github_token):
+    with open("kaynaklar.txt", "r", encoding="utf-8") as f:
+        for line in f:
+            line = line.strip()
+
+            if not line or line.startswith("#"):
+                continue
+
+            parts = line.split("|", 2)
+
+            if len(parts) == 3:
+                sources.append({
+                    "type": parts[0].strip().upper(),
+                    "name": parts[1].strip(),
+                    "url": parts[2].strip()
+                })
+
+    return sources
+
+
+def clean_text(value):
+    if not value:
+        return ""
+
+    value = html.unescape(str(value))
+    value = re.sub(r"<[^>]+>", " ", value)
+    value = re.sub(r"\s+", " ", value)
+
+    return value.strip()
+
+
+def abstract_from_openalex(inverted_index):
+    if not isinstance(inverted_index, dict):
+        return ""
+
+    words = []
+
+    for word, positions in inverted_index.items():
+        for position in positions:
+            words.append((position, word))
+
+    words.sort(key=lambda x: x[0])
+
+    return " ".join(word for _, word in words)
+
+
+def normalize_doi(doi):
+    if not doi:
+        return ""
+
+    doi = str(doi).strip()
+    doi = re.sub(r"^https?://(dx\.)?doi\.org/", "", doi, flags=re.I)
+    doi = doi.replace("doi:", "").strip()
+
+    return doi.lower()
+
+
+def make_item(title, authors, year, journal, doi, url, abstract,
+              source, language="", oa_status="Bilinmiyor"):
+
+    doi = normalize_doi(doi)
+
+    if doi:
+        link = "https://doi.org/" + doi
+    else:
+        link = url or ""
+
+    return {
+        "title": clean_text(title),
+        "authors": clean_text(authors),
+        "year": str(year or ""),
+        "journal": clean_text(journal),
+        "doi": doi,
+        "link": link,
+        "abstract": clean_text(abstract),
+        "source": source,
+        "language": language or "Belirtilmemiş",
+        "oa_status": oa_status
+    }
+
+
+# --------------------------------------------------
+# CROSSREF TARAMASI
+# --------------------------------------------------
+
+def search_crossref(query, from_date, rows=30):
+    items = []
+
+    params = {
+        "query.bibliographic": query,
+        "filter": f"from-pub-date:{from_date}",
+        "rows": rows,
+        "select": "DOI,title,author,published,created,container-title,URL,abstract,type",
+        "mailto": os.environ.get("GMAIL_ADDRESS", "")
+    }
+
+    url = "https://api.crossref.org/works?" + urllib.parse.urlencode(params)
+
+    try:
+        data = fetch_json(url)
+        records = data.get("message", {}).get("items", [])
+
+        for record in records:
+            titles = record.get("title", [])
+            if not titles:
+                continue
+
+            title = titles[0]
+
+            authors = []
+            for author in record.get("author", []):
+                name = " ".join(
+                    part for part in [
+                        author.get("given", ""),
+                        author.get("family", "")
+                    ] if part
+                )
+                if name:
+                    authors.append(name)
+
+            date_parts = (
+                record.get("published", {}).get("date-parts")
+                or record.get("created", {}).get("date-parts")
+                or [[]]
+            )
+
+            year = date_parts[0][0] if date_parts[0] else ""
+
+            journals = record.get("container-title", [])
+            journal = journals[0] if journals else ""
+
+            items.append(make_item(
+                title=title,
+                authors=", ".join(authors),
+                year=year,
+                journal=journal,
+                doi=record.get("DOI", ""),
+                url=record.get("URL", ""),
+                abstract=record.get("abstract", ""),
+                source="Crossref",
+                oa_status="Açık erişim durumu ayrıca doğrulanmadı"
+            ))
+
+        source_status.append(
+            f"Crossref ({query}): {len(items)} kayıt."
+        )
+
+    except Exception as e:
+        source_status.append(
+            f"Crossref ({query}): Hata - {str(e)[:180]}"
+        )
+
+    return items
+
+
+# --------------------------------------------------
+# OPENALEX TARAMASI
+# --------------------------------------------------
+
+def search_openalex(query, from_date, rows=30):
+    items = []
+
+    params = {
+        "search": query,
+        "filter": f"from_publication_date:{from_date}",
+        "per-page": rows,
+        "mailto": os.environ.get("GMAIL_ADDRESS", "")
+    }
+
+    url = "https://api.openalex.org/works?" + urllib.parse.urlencode(params)
+
+    try:
+        data = fetch_json(url)
+
+        for record in data.get("results", []):
+            title = record.get("display_name", "")
+
+            if not title:
+                continue
+
+            authors = []
+            for author in record.get("authorships", []):
+                name = author.get("author", {}).get("display_name", "")
+                if name:
+                    authors.append(name)
+
+            primary = record.get("primary_location") or {}
+            source = primary.get("source") or {}
+
+            journal = source.get("display_name", "")
+
+            oa = record.get("open_access") or {}
+            if oa.get("is_oa"):
+                oa_status = "Açık erişim kaydı var"
+            else:
+                oa_status = "Açık erişim kaydı bulunamadı"
+
+            abstract = abstract_from_openalex(
+                record.get("abstract_inverted_index")
+            )
+
+            items.append(make_item(
+                title=title,
+                authors=", ".join(authors),
+                year=record.get("publication_year", ""),
+                journal=journal,
+                doi=record.get("doi", ""),
+                url=record.get("id", ""),
+                abstract=abstract,
+                source="OpenAlex",
+                language="Belirtilmemiş",
+                oa_status=oa_status
+            ))
+
+        source_status.append(
+            f"OpenAlex ({query}): {len(items)} kayıt."
+        )
+
+    except Exception as e:
+        source_status.append(
+            f"OpenAlex ({query}): Hata - {str(e)[:180]}"
+        )
+
+    return items
+
+
+# --------------------------------------------------
+# DERGI BAZLI TARAMA
+# --------------------------------------------------
+
+def search_journal(journal_name, from_date):
+    return search_crossref(
+        query=journal_name,
+        from_date=from_date,
+        rows=20
+    )
+
+
+# --------------------------------------------------
+# GOOGLE NEWS AKADEMIK RSS TARAMASI
+# --------------------------------------------------
+
+def search_google_news(query):
+    items = []
+
+    params = {
+        "q": query + " (journal OR research OR study OR thesis)",
+        "hl": "en",
+        "gl": "US",
+        "ceid": "US:en"
+    }
+
+    url = "https://news.google.com/rss/search?" + urllib.parse.urlencode(params)
+
+    try:
+        request = urllib.request.Request(
+            url,
+            headers={"User-Agent": USER_AGENT}
+        )
+
+        with urllib.request.urlopen(request, timeout=30) as response:
+            root = ET.fromstring(response.read())
+
+        for entry in root.findall(".//item")[:10]:
+            title = clean_text(entry.findtext("title", ""))
+            link = entry.findtext("link", "")
+            date = entry.findtext("pubDate", "")
+            description = clean_text(entry.findtext("description", ""))
+
+            if title and link:
+                items.append(make_item(
+                    title=title,
+                    authors="",
+                    year="",
+                    journal="",
+                    doi="",
+                    url=link,
+                    abstract=description,
+                    source="Google News akademik keşif",
+                    language="Belirtilmemiş"
+                ))
+
+        source_status.append(
+            f"Google News ({query}): {len(items)} kayıt."
+        )
+
+    except Exception as e:
+        source_status.append(
+            f"Google News ({query}): Hata - {str(e)[:180]}"
+        )
+
+    return items
+
+
+# --------------------------------------------------
+# TEKRAR EDEN YAYINLARI AYIKLAMA
+# --------------------------------------------------
+
+def item_key(item):
+    if item.get("doi"):
+        return "doi:" + item["doi"]
+
+    if item.get("link"):
+        return "url:" + item["link"].rstrip("/").lower()
+
+    title = re.sub(
+        r"[^a-z0-9ğüşöçıİ]+",
+        "",
+        item.get("title", "").lower()
+    )
+
+    return "title:" + title
+
+
+def get_seen_items(github_repo, github_token):
+    seen = set()
+
     if not github_repo or not github_token:
-        return set()
-    print("Geçmiş issue'lar okunuyor (tekrar engelleme)...", flush=True)
-    seen_urls = set()
-    api_url = f"https://api.github.com/repos/{github_repo}/issues?state=all&per_page=7"
+        return seen
+
     headers = {
         "Authorization": f"Bearer {github_token}",
         "Accept": "application/vnd.github+json",
         "User-Agent": USER_AGENT
     }
-    try:
-        raw = fetch_url(api_url, headers=headers, timeout=30, retries=2)
-        issues = json.loads(raw.decode("utf-8"))
-        for issue in issues:
-            body = issue.get("body", "")
-            found = re.findall(r'https?://[^\s\)\]<"]+', body)
-            for u in found:
-                seen_urls.add(u.strip())
-        print(f"Geçmişten {len(seen_urls)} adet benzersiz bağlantı tarandı.", flush=True)
-    except Exception as e:
-        print(f"Geçmiş issue'lar okunamadı (devam ediliyor): {e}", flush=True)
-    return seen_urls
 
-def scrape_resmi_gazete(today_str):
-    items = []
-    url = f"https://www.resmigazete.gov.tr/fihrist?tarih={today_str}"
-    try:
-        raw = fetch_url(url, timeout=30, retries=2)
+    # Son 100 issue taranır.
+    for page in range(1, 3):
+        url = (
+            f"https://api.github.com/repos/{github_repo}/issues"
+            f"?state=all&per_page=100&page={page}"
+        )
+
         try:
-            html_text = raw.decode("utf-8")
-        except UnicodeDecodeError:
-            html_text = raw.decode("windows-1254", errors="replace")
+            request = urllib.request.Request(url, headers=headers)
 
-        matches = re.findall(r'<div[^>]*class=["\'][^"\']*fihrist-item[^"\']*["\'][^>]*>(.*?)</div>', html_text, re.DOTALL | re.IGNORECASE)
-        for m in matches:
-            a_match = re.search(r'<a\s+(?:[^>]*?\s+)?href=["\']([^"\']+)["\'][^>]*>(.*?)</a>', m, re.DOTALL | re.IGNORECASE)
-            if a_match:
-                link = a_match.group(1).strip()
-                title = strip_html(a_match.group(2)).strip()
-                title = re.sub(r'^[–\-\s]+', '', title)
-                if not link.startswith("http"):
-                    link = urllib.parse.urljoin("https://www.resmigazete.gov.tr", link)
-                if title:
-                    items.append({
-                        "title": title,
-                        "link": link,
-                        "date": today_str,
-                        "source": "Resmî Gazete",
-                        "summary": title[:200]
-                    })
-        source_status.append(f"Resmî Gazete: {len(items)} madde alındı.")
-    except Exception as e:
-        source_status.append(f"Resmî Gazete: Hata oluştu ({e})")
-    return items
+            with urllib.request.urlopen(request, timeout=30) as response:
+                issues = json.loads(response.read().decode("utf-8"))
 
-def parse_rss_feed(url, source_name, max_items=10):
-    items = []
-    try:
-        raw = fetch_url(url, timeout=30, retries=2)
-        root = ET.fromstring(raw)
-        
-        channel = root.find("channel")
-        entries = channel.findall("item") if channel is not None else root.findall("{http://www.w3.org/2005/Atom}entry")
-        
-        for entry in entries[:max_items]:
-            title = ""
-            link = ""
-            pub_date = ""
-            desc = ""
+            if not issues:
+                break
 
-            t_elem = entry.find("title") or entry.find("{http://www.w3.org/2005/Atom}title")
-            if t_elem is not None and t_elem.text:
-                title = strip_html(t_elem.text)
+            for issue in issues:
+                body = issue.get("body") or ""
 
-            l_elem = entry.find("link")
-            if l_elem is not None:
-                link = l_elem.attrib.get("href") if "href" in l_elem.attrib else l_elem.text
-            if not link:
-                l_atom = entry.find("{http://www.w3.org/2005/Atom}link")
-                if l_atom is not None:
-                    link = l_atom.attrib.get("href", "")
+                for doi in re.findall(
+                    r"(?:doi\.org/|DOI:\s*)(10\.\d{4,9}/[-._;()/:A-Z0-9]+)",
+                    body,
+                    flags=re.I
+                ):
+                    seen.add("doi:" + normalize_doi(doi))
 
-            d_elem = entry.find("pubDate") or entry.find("{http://www.w3.org/2005/Atom}updated") or entry.find("{http://www.w3.org/2005/Atom}published")
-            if d_elem is not None and d_elem.text:
-                pub_date = d_elem.text.strip()
+                for url_match in re.findall(
+                    r"https?://[^\s\)\]>]+",
+                    body
+                ):
+                    seen.add("url:" + url_match.rstrip("/").lower())
 
-            desc_elem = entry.find("description") or entry.find("{http://www.w3.org/2005/Atom}summary") or entry.find("{http://www.w3.org/2005/Atom}content")
-            if desc_elem is not None and desc_elem.text:
-                desc = strip_html(desc_elem.text)
-
-            if title and link:
-                items.append({
-                    "title": title,
-                    "link": link.strip(),
-                    "date": pub_date,
-                    "source": source_name,
-                    "summary": desc[:200] if desc else title[:200]
-                })
-        source_status.append(f"{source_name}: {len(items)} madde alındı.")
-    except Exception as e:
-        source_status.append(f"{source_name}: Hata oluştu ({e})")
-    return items
-
-def scrape_google_news(area):
-    encoded_query = urllib.parse.quote(f"{area} when:1d")
-    url = f"https://news.google.com/rss/search?q={encoded_query}&hl=tr&gl=TR&ceid=TR:tr"
-    return parse_rss_feed(url, f"Google Haberler ({area})", max_items=5)
-
-def call_gemini(prompt, api_key, model_name, fallback_model_name):
-    headers = {
-        "x-goog-api-key": api_key,
-        "Content-Type": "application/json"
-    }
-    body = json.dumps({"contents": [{"parts": [{"text": prompt}]}]}).encode("utf-8")
-
-    models_to_try = [model_name, model_name, model_name, fallback_model_name]
-    
-    for idx, current_model in enumerate(models_to_try):
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{current_model}:generateContent"
-        try:
-            req = urllib.request.Request(url, data=body, headers=headers, method="POST")
-            with urllib.request.urlopen(req, timeout=180) as resp:
-                resp_json = json.loads(resp.read().decode("utf-8"))
-                candidates = resp_json.get("candidates", [])
-                if not candidates:
-                    raise Exception("Gemini boş yanıt döndürdü.")
-                parts = candidates[0].get("content", {}).get("parts", [])
-                full_text = "".join([p.get("text", "") for p in parts])
-                if current_model not in used_models:
-                    used_models.append(current_model)
-                return full_text
         except Exception as e:
-            print(f"Gemini çağrı hatası ({current_model}, deneme {idx+1}): {e}", flush=True)
-            if idx < 2:
-                time.sleep(20)
-            elif idx == 2:
-                print(f"Yedek modele geçiliyor: {fallback_model_name}", flush=True)
-                time.sleep(5)
-            else:
-                raise e
+            source_status.append(
+                f"Geçmiş kayıtlar okunamadı: {str(e)[:150]}"
+            )
+            break
 
-def send_email(subject, markdown_body, issue_url):
+    return seen
+
+
+# --------------------------------------------------
+# GEMINI ILE TURKCE AKADEMIK OZET
+# --------------------------------------------------
+
+def call_gemini(prompt, api_key, model_name):
+    if not api_key:
+        return ""
+
+    url = (
+        "https://generativelanguage.googleapis.com/v1beta/models/"
+        + model_name
+        + ":generateContent"
+    )
+
+    body = json.dumps({
+        "contents": [{
+            "parts": [{"text": prompt}]
+        }]
+    }).encode("utf-8")
+
+    request = urllib.request.Request(
+        url,
+        data=body,
+        headers={
+            "x-goog-api-key": api_key,
+            "Content-Type": "application/json"
+        },
+        method="POST"
+    )
+
+    try:
+        with urllib.request.urlopen(request, timeout=180) as response:
+            result = json.loads(response.read().decode("utf-8"))
+
+        candidates = result.get("candidates", [])
+        if not candidates:
+            return ""
+
+        parts = candidates[0].get("content", {}).get("parts", [])
+        answer = "".join(part.get("text", "") for part in parts)
+
+        if model_name not in used_models:
+            used_models.append(model_name)
+
+        return answer
+
+    except Exception as e:
+        source_status.append(
+            f"Gemini özeti hazırlanamadı: {str(e)[:180]}"
+        )
+        return ""
+
+
+def summarize_batch(items, api_key, model_name):
+    if not items:
+        return {}
+
+    if not api_key:
+        return {}
+
+    payload = []
+
+    for index, item in enumerate(items):
+        payload.append({
+            "id": index,
+            "title": item["title"],
+            "abstract": item["abstract"][:1800]
+        })
+
+    prompt = f"""
+Sen akademik literatür değerlendirme asistanısın.
+
+Aşağıdaki akademik çalışmaların başlıklarını ve özetlerini incele.
+Her çalışma için Türkçe, akademik ve tarafsız bir açıklama hazırla.
+
+Kurallar:
+- Yalnızca verilen bilgilere dayan.
+- Özetinde bulunmayan yöntem, bulgu veya sonuç uydurma.
+- Özet yoksa bunu açıkça belirt.
+- Her çalışma için araştırma konusunu ve temel katkısını açıkla.
+- Çalışmanın din eğitimi, eğitim felsefesi, estetik, ahlak eğitimi,
+  hermeneutik veya araştırma yöntemleriyle ilişkisini değerlendir.
+- İlgisi zayıfsa bunu da belirt.
+- Verilen ID numaralarını değiştirme.
+- Yalnızca geçerli JSON döndür.
+
+Biçim:
+[
+  {{"id": 0, "summary": "Türkçe açıklama"}}
+]
+
+Çalışmalar:
+{json.dumps(payload, ensure_ascii=False)}
+"""
+
+    response = call_gemini(prompt, api_key, model_name)
+
+    if not response:
+        return {}
+
+    try:
+        match = re.search(r"\[\s*\{.*\}\s*\]", response, re.S)
+        if match:
+            data = json.loads(match.group(0))
+        else:
+            data = json.loads(response)
+
+        return {
+            row["id"]: row.get("summary", "")
+            for row in data
+            if isinstance(row.get("id"), int)
+        }
+
+    except Exception:
+        return {}
+
+
+# --------------------------------------------------
+# E-POSTA
+# --------------------------------------------------
+
+def send_email(subject, body):
     user = os.environ.get("GMAIL_ADDRESS")
     password = os.environ.get("GMAIL_APP_PASSWORD", "").replace(" ", "")
+
     if not user or not password:
-        print("Gmail bilgileri eksik, e-posta gönderimi atlandı.", flush=True)
+        print("Gmail bilgileri eksik; e-posta gönderilmedi.")
         return
 
-    print("Gmail üzerinden e-posta gönderiliyor...", flush=True)
-    msg = MIMEMultipart("alternative")
-    msg["Subject"] = subject
-    msg["From"] = user
-    msg["To"] = user
+    message = MIMEMultipart("alternative")
+    message["Subject"] = subject
+    message["From"] = user
+    message["To"] = user
 
-    text_part = f"{markdown_body}\n\nGitHub Issue: {issue_url}"
+    message.attach(MIMEText(body, "plain", "utf-8"))
 
-    html_content = html.escape(markdown_body)
-    html_content = re.sub(r"^### (.*?)$", r"<h3>\1</h3>", html_content, flags=re.MULTILINE)
-    html_content = re.sub(r"\*\*\[(.*?)\]\((.*?)\)\*\*", r'<strong><a href="\2">\1</a></strong>', html_content)
-    html_content = html_content.replace("\n", "<br/>")
+    html_body = html.escape(body)
+    html_body = html_body.replace("\n", "<br>")
 
-    html_part = f"""<html><body>
-    {html_content}
-    <hr/>
-    <p><a href="{issue_url}">GitHub Issue Üzerinde Görüntüle</a></p>
-    </body></html>"""
-
-    msg.attach(MIMEText(text_part, "plain", "utf-8"))
-    msg.attach(MIMEText(html_part, "html", "utf-8"))
+    message.attach(
+        MIMEText(
+            "<html><body>" + html_body + "</body></html>",
+            "html",
+            "utf-8"
+        )
+    )
 
     try:
         with smtplib.SMTP_SSL("smtp.gmail.com", 465, timeout=30) as server:
             server.login(user, password)
-            server.sendmail(user, [user], msg.as_string())
-        print("E-posta başarıyla gönderildi.", flush=True)
-    except Exception as e:
-        print(f"E-posta gönderiminde hata: {e}", flush=True)
+            server.sendmail(user, [user], message.as_string())
 
-def create_github_issue(title, body, github_repo, github_token, repo_owner):
+        print("E-posta gönderildi.")
+
+    except Exception as e:
+        print(f"E-posta gönderim hatası: {e}")
+
+
+# --------------------------------------------------
+# GITHUB ISSUE
+# --------------------------------------------------
+
+def create_github_issue(title, body, github_repo, github_token):
     if not github_repo or not github_token:
-        print("GitHub repo/token bilgisi yok, issue açılamadı.", flush=True)
         return None
-    print("GitHub issue oluşturuluyor...", flush=True)
+
     url = f"https://api.github.com/repos/{github_repo}/issues"
+
     headers = {
         "Authorization": f"Bearer {github_token}",
         "Accept": "application/vnd.github+json",
         "User-Agent": USER_AGENT,
         "Content-Type": "application/json"
     }
-    payload = {"title": title, "body": body}
-    if repo_owner:
-        payload["assignees"] = [repo_owner]
+
+    payload = {
+        "title": title,
+        "body": body
+    }
 
     try:
-        req = urllib.request.Request(url, data=json.dumps(payload).encode("utf-8"), headers=headers, method="POST")
-        with urllib.request.urlopen(req, timeout=30) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-            issue_url = data.get("html_url", "")
-            print(f"Issue açıldı: {issue_url}", flush=True)
-            return issue_url
+        request = urllib.request.Request(
+            url,
+            data=json.dumps(payload).encode("utf-8"),
+            headers=headers,
+            method="POST"
+        )
+
+        with urllib.request.urlopen(request, timeout=30) as response:
+            data = json.loads(response.read().decode("utf-8"))
+
+        return data.get("html_url")
+
     except Exception as e:
-        print(f"Issue açılamadı: {e}", flush=True)
+        print(f"GitHub Issue oluşturulamadı: {e}")
         return None
 
+
+# --------------------------------------------------
+# RAPOR OLUSTURMA
+# --------------------------------------------------
+
+def build_report(items, summaries, interests, today):
+    lines = []
+
+    lines.append("# Günlük Akademik Literatür Raporu")
+    lines.append(f"Tarih: {today}")
+    lines.append("")
+    lines.append(f"Bulunan yeni çalışma sayısı: {len(items)}")
+    lines.append("")
+    lines.append(
+        "Tarama dilleri: Türkçe, İngilizce ve Almanca"
+    )
+    lines.append("")
+    lines.append(
+        "Not: Tam metnine erişilemeyen çalışmalar da "
+        "bibliyografik kayıtlarıyla rapora dahil edilmiştir."
+    )
+    lines.append("")
+
+    if interests:
+        lines.append("## Takip Edilen Araştırma Alanları")
+        for interest in interests:
+            lines.append(f"- {interest}")
+        lines.append("")
+
+    lines.append("## Yeni Akademik Çalışmalar")
+    lines.append("")
+
+    if not items:
+        lines.append(
+            "Bu taramada yeni bibliyografik kayıt bulunamadı."
+        )
+
+    for index, item in enumerate(items, start=1):
+        lines.append(f"### {index}. {item['title']}")
+        lines.append("")
+
+        if item["authors"]:
+            lines.append(f"**Yazarlar:** {item['authors']}")
+
+        if item["year"]:
+            lines.append(f"**Yayın yılı:** {item['year']}")
+
+        if item["journal"]:
+            lines.append(f"**Dergi / Yayın:** {item['journal']}")
+
+        if item["doi"]:
+            lines.append(f"**DOI:** https://doi.org/{item['doi']}")
+
+        if item["link"]:
+            lines.append(f"**Bağlantı:** {item['link']}")
+
+        lines.append(f"**Bulunduğu kaynak:** {item['source']}")
+        lines.append(f"**Erişim bilgisi:** {item['oa_status']}")
+
+        if item["abstract"]:
+            lines.append("")
+            lines.append("**Orijinal özet:**")
+            lines.append(item["abstract"][:2500])
+
+        summary = summaries.get(index - 1, "")
+
+        if summary:
+            lines.append("")
+            lines.append("**Türkçe akademik değerlendirme:**")
+            lines.append(summary)
+
+        elif not item["abstract"]:
+            lines.append("")
+            lines.append(
+                "Özet bilgisine ulaşılamadı. Bibliyografik kayıt "
+                "ilgi alanlarıyla ilişkisi bakımından incelenmelidir."
+            )
+
+        lines.append("")
+        lines.append("---")
+        lines.append("")
+
+    lines.append("## Kaynakların Çalışma Durumu")
+    lines.append("")
+
+    for status in source_status:
+        lines.append("- " + status)
+
+    if used_models:
+        lines.append("")
+        lines.append(
+            "**Kullanılan Gemini modeli:** " + ", ".join(used_models)
+        )
+
+    lines.append("")
+    lines.append(
+        "Bu rapor otomatik bibliyografik tarama sonucudur. "
+        "Yayınların akademik uygunluğu ve tam metin erişimi "
+        "kaynakların kendi sayfalarından ayrıca doğrulanmalıdır."
+    )
+
+    return "\n".join(lines)
+
+
+# --------------------------------------------------
+# ANA ISLEM
+# --------------------------------------------------
+
 def main():
-    now_tr = datetime.now(TZ_TR)
-    today_str = now_tr.strftime("%Y-%m-%d")
-    today_display = now_tr.strftime("%d.%m.%Y")
+    now = datetime.now(TZ_TR)
+    today = now.strftime("%d.%m.%Y")
+
+    # Son 14 günlük yayın kayıtları taranır.
+    from_date = (now - timedelta(days=14)).strftime("%Y-%m-%d")
 
     github_repo = os.environ.get("GITHUB_REPOSITORY", "")
     github_token = os.environ.get("GITHUB_TOKEN", "")
-    repo_owner = os.environ.get("GITHUB_REPOSITORY_OWNER", "")
     gemini_key = os.environ.get("GEMINI_API_KEY", "")
-    gemini_model = os.environ.get("GEMINI_MODEL", "gemini-4-hydrogen")
-    gemini_fallback = os.environ.get("GEMINI_FALLBACK_MODEL", "gemini-3.8-flash")
 
-    print(f"Güne başlanıyor: {today_display} (TR)", flush=True)
+    gemini_model = os.environ.get(
+        "GEMINI_MODEL",
+        "gemini-2.5-flash"
+    )
 
-    interest_areas = load_interest_areas()
-    print(f"{len(interest_areas)} ilgi alanı yüklendi.", flush=True)
+    interests = load_interest_areas()
+    sources = load_sources()
 
-    seen_urls = get_seen_urls(github_repo, github_token)
+    print("Akademik literatür taraması başlıyor.")
+    print(f"{len(interests)} ilgi alanı yüklendi.")
+    print(f"{len(sources)} kaynak tanımı yüklendi.")
 
-    all_raw_items = []
+    all_items = []
 
-    print("Resmî Gazete okunuyor...", flush=True)
-    all_raw_items.extend(scrape_resmi_gazete(today_str))
+    # İlgi alanlarını OpenAlex ve Crossref'te ara.
+    # Üç dildeki terimler ayrı ayrı taranır.
+    for interest in interests:
+        print(f"Aranıyor: {interest}")
 
-    print("OGM RSS okunuyor...", flush=True)
-    ogm_url = "https://ogm.meb.gov.tr/meb_iys_dosyalar/xml/rss_duyurular.xml"
-    all_raw_items.extend(parse_rss_feed(ogm_url, "OGM Duyurular", max_items=15))
+        all_items.extend(
+            search_openalex(interest, from_date, rows=25)
+        )
 
-    print("Google Haberler RSS okunuyor...", flush=True)
-    for area in interest_areas:
-        all_raw_items.extend(scrape_google_news(area))
+        all_items.extend(
+            search_crossref(interest, from_date, rows=25)
+        )
 
-    custom_sources = load_custom_rss_sources()
-    if custom_sources:
-        print(f"{len(custom_sources)} ek RSS kaynağı okunuyor...", flush=True)
-        for c_url in custom_sources:
-            all_raw_items.extend(parse_rss_feed(c_url, f"Özel RSS ({c_url[:30]}...)", max_items=10))
+        time.sleep(1)
 
-    deduped_items = []
-    seen_in_current_run = set()
-    for item in all_raw_items:
-        lnk = item["link"].strip()
-        if lnk and lnk not in seen_urls and lnk not in seen_in_current_run:
-            seen_in_current_run.add(lnk)
-            deduped_items.append(item)
+    # Kaynak dosyasındaki dergi adlarını Crossref'te ara.
+    for source in sources:
+        if source["type"] == "JOURNAL":
+            print(f"Dergi taranıyor: {source['name']}")
 
-    collected_items = deduped_items[:60]
-    print(f"Toplam {len(collected_items)} yeni madde belirlendi (en fazla 60).", flush=True)
+            all_items.extend(
+                search_journal(source["name"], from_date)
+            )
 
-    if not collected_items:
-        report = "Bugün için yeni bir madde bulunamadı.\n\n### Kaynak Durumu\n" + "\n".join([f"- {s}" for s in source_status])
-        issue_url = create_github_issue(f"Günlük bülten - {today_display}", report, github_repo, github_token, repo_owner)
-        send_email(f"Günlük bülten - {today_display}", report, issue_url or "")
-        return
+            time.sleep(1)
 
-    items_repr = []
-    for idx, itm in enumerate(collected_items):
-        items_repr.append({
-            "id": idx,
-            "title": itm["title"],
-            "source": itm["source"],
-            "date": itm["date"],
-            "summary": itm["summary"][:200]
-        })
+        elif source["type"] == "API":
+            if source["name"].lower() in ["openalex", "crossref"]:
+                source_status.append(
+                    f"{source['name']}: İlgi alanı sorgularında kullanıldı."
+                )
+            else:
+                source_status.append(
+                    f"{source['name']}: Kaynak envanterinde kayıtlı; "
+                    "bu sürümde doğrudan API sorgusu uygulanmıyor."
+                )
 
-    prompt_select = f"""Aşağıda ilgi alanları ve toplanan güncel haber maddeleri yer almaktadır.
-Her ilgi alanı için en ilgili olan en fazla 3 madde seç.
-Toplam seçilen madde sayısı 10'u kesinlikle geçmesin.
-Yalnızca sana verilen listedeki ID numaralarını kullan, kesinlikle madde uydurma.
+        elif source["type"] == "CATALOG":
+            source_status.append(
+                f"{source['name']}: Katalog olarak kayıtlı; "
+                "bu sürümde otomatik katalog taraması yapılmıyor."
+            )
 
-İlgi Alanları:
-{json.dumps(interest_areas, ensure_ascii=False)}
+    # Google News akademik keşif taraması.
+    # Her satır ayrı bir sorgu olarak kullanılır.
+    for interest in interests:
+        all_items.extend(search_google_news(interest))
+        time.sleep(1)
 
-Maddeler:
-{json.dumps(items_repr, ensure_ascii=False)}
+    # Aynı DOI veya URL ile gelen kayıtları birleştir.
+    unique_items = []
+    current_keys = set()
 
-ÇIKTI KURALI:
-Sadece ve sadece geçerli bir JSON listesi döndür. Başka hiçbir açıklama, selamlama veya markdown tırnağı yazma.
-Örnek format:
-[
-  {{"ilgi_alani": "örnek ilgi alanı", "maddeler": [0, 4]}}
-]"""
+    for item in all_items:
+        key = item_key(item)
 
-    print("Gemini seçim yapıyor...", flush=True)
-    selected_data = None
-    try:
-        select_resp = call_gemini(prompt_select, gemini_key, gemini_model, gemini_fallback)
-        match = re.search(r'\[\s*\{.*\}\s*\]', select_resp, re.DOTALL)
-        if match:
-            selected_data = json.loads(match.group(0))
-        else:
-            selected_data = json.loads(select_resp)
-    except Exception as e:
-        print(f"Gemini seçim aşamasında başarısız oldu: {e}", flush=True)
+        if key and key not in current_keys:
+            current_keys.add(key)
+            unique_items.append(item)
 
-    if not selected_data:
-        fallback_body = f"## Gemini'ye Ulaşılamadı / Seçim Yapılamadı\n\n**Hata Detayı:** {e if 'e' in locals() else 'JSON ayrıştırılamadı.'}\n\n### Kaynak Durumu\n"
-        fallback_body += "\n".join([f"- {s}" for s in source_status])
-        fallback_body += "\n\n### Toplanan Başlıklar (İlk 20)\n"
-        for itm in collected_items[:20]:
-            fallback_body += f"- [{itm['title']}]({itm['link']}) ({itm['source']})\n"
-        
-        issue_url = create_github_issue(f"Gemini'ye ulaşılamadı - {today_display}", fallback_body, github_repo, github_token, repo_owner)
-        send_email(f"Gemini'ye ulaşılamadı - {today_display}", fallback_body, issue_url or "")
-        return
+    print(f"Tekilleştirme sonrası kayıt: {len(unique_items)}")
 
-    print("Gemini kotaları için 5 saniye bekleniyor...", flush=True)
-    time.sleep(5)
+    # Önceki GitHub raporlarında bulunan çalışmaları çıkar.
+    seen = get_seen_items(github_repo, github_token)
 
-    all_selected_ids = set()
-    for group in selected_data:
-        for mid in group.get("maddeler", []):
-            if isinstance(mid, int) and 0 <= mid < len(collected_items):
-                all_selected_ids.add(mid)
+    new_items = []
 
-    if not all_selected_ids:
-        report = "İlgi alanlarına uygun yeni bir madde bulunamadı.\n\n### Kaynak Durumu\n" + "\n".join([f"- {s}" for s in source_status])
-        issue_url = create_github_issue(f"Günlük bülten - {today_display}", report, github_repo, github_token, repo_owner)
-        send_email(f"Günlük bülten - {today_display}", report, issue_url or "")
-        return
+    for item in unique_items:
+        key = item_key(item)
 
-    print(f"Seçilen {len(all_selected_ids)} maddenin tam içerikleri çekiliyor...", flush=True)
-    contents_map = {}
-    for mid in all_selected_ids:
-        itm = collected_items[mid]
-        print(f"İçerik çekiliyor: {itm['title'][:40]}...", flush=True)
-        page_text = fetch_web_page_text(itm["link"])
-        contents_map[mid] = page_text if page_text else itm["summary"]
+        if key not in seen:
+            new_items.append(item)
 
-    gemini_payload_groups = []
-    for group in selected_data:
-        area_name = group.get("ilgi_alani", "")
-        group_items = []
-        for mid in group.get("maddeler", []):
-            if mid in contents_map:
-                group_items.append({
-                    "title": collected_items[mid]["title"],
-                    "link": collected_items[mid]["link"],
-                    "source": collected_items[mid]["source"],
-                    "date": collected_items[mid]["date"],
-                    "content": contents_map[mid]
-                })
-        gemini_payload_groups.append({
-            "ilgi_alani": area_name,
-            "maddeler": group_items
-        })
+    # Çok büyük günlük raporları sınırlamak için üst sınır.
+    # Kayıtlar bibliyografik olarak korunur; Gemini seçimiyle elenmez.
+    new_items = new_items[:100]
 
-    prompt_summary = f"""Sen uzman bir günlük bülten asistanısın. Aşağıda gruplanmış maddeleri ve metinlerini bulacaksın.
-Senden aşağıdaki kurallara kesinlikle uyarak Türkçe bir bülten hazırlamanı istiyorum.
+    print(f"Yeni kayıt sayısı: {len(new_items)}")
 
-KURALLAR:
-1. YALNIZCA sana verilen metinlere dayan, kesinlikle bilgi uydurma.
-2. Başlıkları ve bağlantıları ASLA değiştirme, aynen koru.
-3. Yabancı dildeki kaynakları Türkçe özetle.
-4. Çıktı Markdown formatında olmalıdır.
-5. Her ilgi alanı için bir ara başlık aç: ### <İlgi Alanı Adı>
-6. İlgi alanının altında seçilen her madde için şu formatı kullan:
-   **[Başlık](bağlantı)** [Kaynak adı] · tarih
-   Altında 2-3 cümlelik net Türkçe özet yaz.
-   Özetin son cümlesi kesinlikle "bu neden benim için önemli" sorusuna doğrudan cevap vermelidir.
-7. İçeriği olmayan veya maddesi bulunmayan ilgi alanı için altına yalnızca şunu yaz:
-   Bugün yeni bir şey yok.
+    # Gemini değerlendirmesi 15'li gruplar halinde yapılır.
+    summaries = {}
 
-Gruplanmış Veri:
-{json.dumps(gemini_payload_groups, ensure_ascii=False)}
-"""
+    if gemini_key:
+        for start in range(0, len(new_items), 15):
+            batch = new_items[start:start + 15]
 
-    print("Gemini özet hazırlıyor...", flush=True)
-    try:
-        final_bulletin = call_gemini(prompt_summary, gemini_key, gemini_model, gemini_fallback)
-    except Exception as e:
-        final_bulletin = f"Özet hazırlanırken hata oluştu: {e}"
+            batch_summaries = summarize_batch(
+                batch,
+                gemini_key,
+                gemini_model
+            )
 
-    status_section = "\n\n### Kaynak Durumu\n"
-    status_section += f"- Kullanılan Gemini Modeli: {', '.join(used_models) if used_models else 'Bilinmiyor'}\n"
-    for st in source_status:
-        status_section += f"- {st}\n"
+            for local_id, summary in batch_summaries.items():
+                summaries[start + local_id] = summary
 
-    final_issue_body = final_bulletin + status_section
-    issue_title = f"Günlük bülten - {today_display}"
+            time.sleep(3)
 
-    issue_url = create_github_issue(issue_title, final_issue_body, github_repo, github_token, repo_owner)
-    send_email(issue_title, final_bulletin, issue_url or "")
-    print("İşlem tamamlandı.", flush=True)
+    # Raporu hazırla.
+    report = build_report(
+        new_items,
+        summaries,
+        interests,
+        today
+    )
+
+    issue_title = f"Akademik Literatür Raporu - {today}"
+
+    # GitHub Issue olarak arşivle.
+    issue_url = create_github_issue(
+        issue_title,
+        report,
+        github_repo,
+        github_token
+    )
+
+    if issue_url:
+        report += "\n\nGitHub arşiv bağlantısı: " + issue_url
+
+    # E-posta gönder.
+    send_email(issue_title, report)
+
+    print("Akademik literatür taraması tamamlandı.")
+
 
 if __name__ == "__main__":
     main()
