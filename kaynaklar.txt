@@ -1,2 +1,100 @@
-https://oecdedutoday.com/feed/
-https://education.ec.europa.eu/rss.xml
+# ==========================================
+# TURKIYE AKADEMIK DERGILERI
+# ==========================================
+
+JOURNAL|TUDEAR|https://dergipark.org.tr/tr/pub/tudear
+JOURNAL|Degerler Egitimi Dergisi|https://dergipark.org.tr/tr/pub/ded
+JOURNAL|Dinbilimleri Akademik Arastirma Dergisi|https://dergipark.org.tr/tr/pub/daad
+JOURNAL|Marmara Universitesi Ilahiyat Fakultesi Dergisi|https://dergi-ilahiyat.marmara.edu.tr/
+JOURNAL|Dini Arastirmalar|https://dergipark.org.tr/tr/pub/diniarastirmalar
+JOURNAL|Turkiye Ilahiyat Arastirmalari Dergisi|https://dergipark.org.tr/tr/pub/tiad
+JOURNAL|Ilahiyat Tetkikleri Dergisi|https://dergipark.org.tr/tr/pub/ilted
+JOURNAL|Hitit Ilahiyat Dergisi|https://dergipark.org.tr/tr/pub/hititilahiyat
+JOURNAL|Milel ve Nihal|https://dergipark.org.tr/tr/pub/milel
+JOURNAL|Islam Arastirmalari Dergisi|https://isamveri.org/idar/
+JOURNAL|Ilahiyat Akademi|https://dergipark.org.tr/tr/pub/ilahiyatakademi
+JOURNAL|Firat Universitesi Ilahiyat Fakultesi Dergisi|https://dergipark.org.tr/tr/pub/firatilahiyat
+
+# ==========================================
+# INTERNATIONAL JOURNALS
+# ==========================================
+
+JOURNAL|British Journal of Religious Education|https://www.tandfonline.com/journals/cbre20
+JOURNAL|Journal of Beliefs and Values|https://www.tandfonline.com/journals/cjbv20
+JOURNAL|Religion and Education|https://www.tandfonline.com/journals/urel20
+JOURNAL|Journal of Religious Education|https://link.springer.com/journal/40839
+JOURNAL|Religious Education|https://www.tandfonline.com/journals/urea20
+JOURNAL|Journal of Moral Education|https://www.tandfonline.com/journals/cjme20
+JOURNAL|Educational Philosophy and Theory|https://www.tandfonline.com/journals/rept20
+JOURNAL|Studies in Philosophy and Education|https://link.springer.com/journal/11217
+JOURNAL|Journal of Aesthetic Education|https://www.journals.uchicago.edu/journals/jae
+JOURNAL|International Journal of Art and Design Education|https://onlinelibrary.wiley.com/journal/14768070
+JOURNAL|Ethics and Education|https://www.tandfonline.com/journals/ceae20
+JOURNAL|Journal of Philosophy of Education|https://onlinelibrary.wiley.com/journal/14679752
+JOURNAL|Teaching and Teacher Education|https://www.sciencedirect.com/journal/teaching-and-teacher-education
+
+# ==========================================
+# GERMAN LANGUAGE JOURNALS
+# ==========================================
+
+JOURNAL|Religionspadagogische Beitrage|https://rpb-journal.de/index.php/rpb
+JOURNAL|Theo-Web|https://openjournals.fachportal-paedagogik.de/theo-web
+JOURNAL|Osterreichisches Religionspadagogisches Forum|https://www.oerf-journal.eu/index.php/oerf
+JOURNAL|Zeitschrift fur Padagogik und Theologie|https://www.degruyterbrill.com/journal/key/zpt/html
+JOURNAL|Katechetische Blatter|https://www.katbl.de/
+JOURNAL|Forschungsjournal Religionspadagogik|https://www.religionspaedagogik.net/
+
+# ==========================================
+# ACADEMIC DATABASES AND APIS
+# ==========================================
+
+API|OpenAlex|https://api.openalex.org/works
+API|Crossref|https://api.crossref.org/works
+API|ERIC|https://api.ies.ed.gov/eric/
+API|OpenAIRE|https://api.openaire.eu/search/publications
+API|DOAJ|https://doaj.org/api/search/articles
+API|Semantic Scholar|https://api.semanticscholar.org/graph/v1/paper/search
+API|BASE|https://api.base-search.net/
+
+# ==========================================
+# TURKISH ACADEMIC INDEXES
+# ==========================================
+
+CATALOG|DergiPark|https://dergipark.org.tr/
+CATALOG|TR Dizin|https://trdizin.gov.tr/
+CATALOG|YOK Ulusal Tez Merkezi|https://tez.yok.gov.tr/UlusalTezMerkezi/
+
+# ==========================================
+# INTERNATIONAL THESIS DATABASES
+# ==========================================
+
+CATALOG|ProQuest Dissertations|https://www.proquest.com/
+CATALOG|DART Europe|https://www.dart-europe.org/
+CATALOG|EThOS|https://ethos.bl.uk/
+CATALOG|OpenAIRE Theses|https://explore.openaire.eu/
+
+# ==========================================
+# THEOLOGY AND RELIGIOUS STUDIES
+# ==========================================
+
+CATALOG|Index Theologicus IxTheo|https://ixtheo.de/
+CATALOG|ATLA Religion Database|https://www.atla.com/
+CATALOG|WorldCat|https://search.worldcat.org/
+
+# ==========================================
+# GERMAN EDUCATION RESEARCH
+# ==========================================
+
+CATALOG|FIS Bildung|https://www.fachportal-paedagogik.de/
+CATALOG|Deutsche Nationalbibliothek|https://www.dnb.de/
+CATALOG|BASE German Research|https://www.base-search.net/
+
+# ==========================================
+# ADDITIONAL DISCOVERY SOURCES
+# ==========================================
+
+CATALOG|Google Scholar|https://scholar.google.com/
+CATALOG|Google Books|https://books.google.com/
+CATALOG|Scopus|https://www.scopus.com/
+CATALOG|Web of Science|https://www.webofscience.com/
+CATALOG|Religion and Education Collaborative|https://www.religionanded.com/resources/publishing/
