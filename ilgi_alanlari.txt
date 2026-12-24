@@ -1,54 +1,48 @@
+# GECE AJANI - AKADEMİK TARAMA ALANLARI
+# Diller: Türkçe, İngilizce, Almanca. Tarih aralığı ajan.py tarafından son 5 yıl hesaplanır.
+
+[DİN EĞİTİMİ]
+Din eğitimi
 Din eğitimi bilimi
-Religious education
-Religionspädagogik
-Din eğitiminin felsefi temelleri
-Philosophical foundations of religious education
-Philosophische Grundlagen der Religionspädagogik
-Din eğitiminin bilimsel temellendirilmesi
-Scientific foundations of religious education
-Wissenschaftliche Grundlegung der Religionspädagogik
-Din eğitimi felsefesi
-Philosophy of religious education
-Philosophie der Religionspädagogik
-Epistemoloji ve din eğitimi
-Epistemology and religious education
-Erkenntnistheorie und Religionspädagogik
-Ontoloji ve din eğitimi
-Ontology and religious education
-Ontologie und Religionspädagogik
-Din eğitimi araştırma yöntemleri ve metodolojisi
-Research methods and methodology in religious education
-Forschungsmethoden und Methodologie der Religionspädagogik
-Estetik ve eğitim ilişkisi
-Aesthetics and education
-Ästhetik und Bildung
-Estetik deneyim ve ahlak eğitimi
-Aesthetic experience and moral education
-Ästhetische Erfahrung und Moralerziehung
-Sanat eğitimi ve estetik duyarlılık
-Art education and aesthetic sensitivity
-Kunstpädagogik und ästhetische Sensibilität
-Din, sanat ve estetik ilişkisi
-Religion, art and aesthetics
-Religion, Kunst und Ästhetik
-Ahlak felsefesi ve ahlak eğitimi
-Moral philosophy and moral education
-Moralphilosophie und Moralerziehung
-Değerler eğitimi ve karakter eğitimi
-Values education and character education
-Werteerziehung und Charakterbildung
-Eğitim felsefesi ve eğitim düşüncesi tarihi
-Philosophy of education and history of educational thought
-Bildungsphilosophie und Geschichte des pädagogischen Denkens
-Hermeneutik ve din eğitimi
-Hermeneutics and religious education
-Hermeneutik und Religionspädagogik
-Dinî tecrübe ve dinî gelişim
-Religious experience and religious development
-Religiöse Erfahrung und religiöse Entwicklung
-Din öğretimi ve dinî öğrenme
-Religious instruction and religious learning
-Religionsunterricht und religiöses Lernen
+Din öğretimi
+Dinî öğrenme
 Karşılaştırmalı din eğitimi
-Comparative religious education
-Vergleichende Religionspädagogik
+Din eğitiminin bilimsel temelleri
+
+[DİN EĞİTİMİ FELSEFESİ VE METODOLOJİSİ]
+Din eğitimi felsefesi
+Din eğitimi felsefeleri ve yaklaşımları
+Din eğitimi metodolojisi
+Din eğitimi araştırma yöntemleri
+Din eğitiminin epistemolojik temelleri
+Din eğitiminin ontolojik temelleri
+Hermeneutik ve din eğitimi
+
+[EĞİTİM FELSEFESİ]
+Eğitim felsefesi
+Eğitim düşüncesi tarihi
+Felsefe ve eğitim ilişkisi
+Eğitimde bilgi, değer ve anlam sorunları
+
+[AHLAK VE DEĞERLER]
+Din eğitimiyle ilişkili ahlak eğitimi
+Ahlak gelişimi ve din eğitimi
+Değerler eğitimi ve din
+Karakter eğitimi ve din eğitimi
+Din ve ahlak ilişkisi
+
+[DİNÎ GELİŞİM VE TECRÜBE]
+Dinî gelişim
+Dinî tecrübe
+Dinî kimlik oluşumu
+Dinî sosyalleşme
+Dinî gelişim ve din eğitimi
+
+[ESTETİK, SANAT VE EĞİTİM]
+Din eğitimi ve estetik
+Estetik deneyim ve ahlak eğitimi
+Sanat eğitimi ve din
+Din, sanat ve estetik ilişkisi
+
+# Ahlak, değerler, dinî gelişim, eğitim felsefesi ve estetik çalışmaları
+# yalnızca din eğitimiyle açık ve anlamlı ilişkileri varsa kabul edilir.
