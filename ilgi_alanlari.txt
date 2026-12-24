@@ -1,48 +1,133 @@
-# GECE AJANI - AKADEMİK TARAMA ALANLARI
-# Diller: Türkçe, İngilizce, Almanca. Tarih aralığı ajan.py tarafından son 5 yıl hesaplanır.
+================================================================================
+DİN EĞİTİMİ VE İLİŞKİLİ ALANLAR AKADEMİK LİTERATÜR TARAMA TERİMLERİ
+================================================================================
 
-[DİN EĞİTİMİ]
-Din eğitimi
-Din eğitimi bilimi
-Din öğretimi
-Dinî öğrenme
-Karşılaştırmalı din eğitimi
-Din eğitiminin bilimsel temelleri
+[A. Din Eğitimi]
+Türkçe:
+- "din eğitimi bilimi"
+- "din eğitimi"
+- "din öğretimi"
+- "dinî öğrenme"
+- "dini öğrenme"
+- "karşılaştırmalı din eğitimi"
+- "din eğitiminin bilimsel temelleri"
+- "din eğitiminin kuramsal temelleri"
 
-[DİN EĞİTİMİ FELSEFESİ VE METODOLOJİSİ]
-Din eğitimi felsefesi
-Din eğitimi felsefeleri ve yaklaşımları
-Din eğitimi metodolojisi
-Din eğitimi araştırma yöntemleri
-Din eğitiminin epistemolojik temelleri
-Din eğitiminin ontolojik temelleri
-Hermeneutik ve din eğitimi
+İngilizce:
+- "Religious Education"
+- "Religious Education Studies"
+- "Religious Instruction"
+- "Religious Learning"
+- "Comparative Religious Education"
+- "Scientific Foundations of Religious Education"
 
-[EĞİTİM FELSEFESİ]
-Eğitim felsefesi
-Eğitim düşüncesi tarihi
-Felsefe ve eğitim ilişkisi
-Eğitimde bilgi, değer ve anlam sorunları
+Almanca:
+- "Religionspädagogik"
+- "Religionsunterricht"
+- "Religiöses Lernen"
+- "Vergleichende Religionspädagogik"
 
-[AHLAK VE DEĞERLER]
-Din eğitimiyle ilişkili ahlak eğitimi
-Ahlak gelişimi ve din eğitimi
-Değerler eğitimi ve din
-Karakter eğitimi ve din eğitimi
-Din ve ahlak ilişkisi
+--------------------------------------------------------------------------------
+[B. Din Eğitimi Felsefesi ve Metodolojisi]
+Türkçe:
+- "din eğitimi felsefesi"
+- "din eğitimi metodolojisi"
+- "din eğitimi araştırma yöntemleri"
+- "din eğitiminin epistemolojik temelleri"
+- "din eğitiminin ontolojik temelleri"
+- "hermenötik ve din eğitimi"
+- "din eğitimi biliminin bilimsel temellendirilmesi"
 
-[DİNÎ GELİŞİM VE TECRÜBE]
-Dinî gelişim
-Dinî tecrübe
-Dinî kimlik oluşumu
-Dinî sosyalleşme
-Dinî gelişim ve din eğitimi
+İngilizce:
+- "Philosophy of Religious Education"
+- "Methodology of Religious Education"
+- "Research Methods in Religious Education"
+- "Epistemology and Religious Education"
+- "Ontology and Religious Education"
+- "Hermeneutics and Religious Education"
 
-[ESTETİK, SANAT VE EĞİTİM]
-Din eğitimi ve estetik
-Estetik deneyim ve ahlak eğitimi
-Sanat eğitimi ve din
-Din, sanat ve estetik ilişkisi
+Almanca:
+- "Philosophie der Religionspädagogik"
+- "Methodologie der Religionspädagogik"
+- "Forschungsmethoden der Religionspädagogik"
+- "Erkenntnistheorie und Religionspädagogik"
+- "Hermeneutik und Religionspädagogik"
 
-# Ahlak, değerler, dinî gelişim, eğitim felsefesi ve estetik çalışmaları
-# yalnızca din eğitimiyle açık ve anlamlı ilişkileri varsa kabul edilir.
+--------------------------------------------------------------------------------
+[C. Eğitim Felsefesi (Yalnızca Din Eğitimi Bağlantılı)]
+Türkçe:
+- "eğitim felsefesi"
+- "eğitim düşüncesi tarihi"
+- "felsefe ve eğitim"
+
+İngilizce:
+- "Philosophy of Education"
+- "History of Educational Thought"
+
+Almanca:
+- "Erziehungsphilosophie"
+- "Bildungsphilosophie"
+
+--------------------------------------------------------------------------------
+[D. Ahlak ve Değerler Eğitimi]
+Türkçe:
+- "ahlak eğitimi"
+- "ahlak gelişimi"
+- "değerler eğitimi"
+- "karakter eğitimi"
+- "din ve ahlak eğitimi"
+- "dinî değerlerin eğitimi"
+
+İngilizce:
+- "Moral Education"
+- "Moral Development"
+- "Values Education"
+- "Character Education"
+- "Religious Education and Moral Education"
+
+Almanca:
+- "Moralerziehung"
+- "Werteerziehung"
+- "Charakterbildung"
+- "Religionspädagogik und Moralerziehung"
+
+--------------------------------------------------------------------------------
+[E. Dinî Gelişim ve Dinî Tecrübe]
+Türkçe:
+- "dinî gelişim"
+- "dini gelişim"
+- "dinî tecrübe"
+- "dini tecrübe"
+- "dinî kimlik"
+- "dini kimlik oluşumu"
+- "dinî sosyalleşme"
+- "çocuklarda dinî gelişim"
+
+İngilizce:
+- "Religious Development"
+- "Religious Experience"
+- "Religious Identity Formation"
+- "Religious Socialization"
+
+Almanca:
+- "Religiöse Entwicklung"
+- "Religiöse Erfahrung"
+- "Religiöse Identitätsbildung"
+- "Religiöse Sozialisation"
+
+--------------------------------------------------------------------------------
+[F. Estetik, Sanat ve Eğitim (Din Eğitimi Bağlantılı)]
+Türkçe:
+- "estetik ve din eğitimi"
+- "din, sanat ve eğitim"
+- "din eğitiminde sanat"
+- "estetik deneyim ve din eğitimi"
+
+İngilizce:
+- "Aesthetics and Religious Education"
+- "Religion, Art and Education"
+- "Aesthetic Experience and Moral Education"
+
+Almanca:
+- "Ästhetik und Religionspädagogik"
+- "Kunst und Religionsunterricht"
