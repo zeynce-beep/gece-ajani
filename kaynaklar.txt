@@ -1,100 +1,34 @@
-# ==========================================
-# TURKIYE AKADEMIK DERGILERI
-# ==========================================
+================================================================================
+GERÇEK AKADEMİK KAYNAK VE API ENVANTERİ
+================================================================================
 
-JOURNAL|TUDEAR|https://dergipark.org.tr/tr/pub/tudear
-JOURNAL|Degerler Egitimi Dergisi|https://dergipark.org.tr/tr/pub/ded
-JOURNAL|Dinbilimleri Akademik Arastirma Dergisi|https://dergipark.org.tr/tr/pub/daad
-JOURNAL|Marmara Universitesi Ilahiyat Fakultesi Dergisi|https://dergi-ilahiyat.marmara.edu.tr/
-JOURNAL|Dini Arastirmalar|https://dergipark.org.tr/tr/pub/diniarastirmalar
-JOURNAL|Turkiye Ilahiyat Arastirmalari Dergisi|https://dergipark.org.tr/tr/pub/tiad
-JOURNAL|Ilahiyat Tetkikleri Dergisi|https://dergipark.org.tr/tr/pub/ilted
-JOURNAL|Hitit Ilahiyat Dergisi|https://dergipark.org.tr/tr/pub/hititilahiyat
-JOURNAL|Milel ve Nihal|https://dergipark.org.tr/tr/pub/milel
-JOURNAL|Islam Arastirmalari Dergisi|https://isamveri.org/idar/
-JOURNAL|Ilahiyat Akademi|https://dergipark.org.tr/tr/pub/ilahiyatakademi
-JOURNAL|Firat Universitesi Ilahiyat Fakultesi Dergisi|https://dergipark.org.tr/tr/pub/firatilahiyat
+1. DOĞRUDAN VE OTOMATİK TARANAN AÇIK BİBLİYOGRAFİK API'LER:
+--------------------------------------------------------------------------------
+A. OpenAlex API
+   - Erişim: https://api.openalex.org/works
+   - Kapsam: Milyonlarca uluslararası hakemli makale, kitap, kitap bölümü,
+     British Journal of Religious Education, Religion & Education, Journal of 
+     Beliefs & Values, Theo-Web, Religionspädagogische Beiträge gibi prestijli
+     din eğitimi dergileri ile DergiPark ve TR Dizin indeksli açık erişim dergilerin
+     metaverileri doğrudan çekilmektedir.
+   - API Durumu: Açık ve ücretsiz API (User-Agent ile erişilir).
 
-# ==========================================
-# INTERNATIONAL JOURNALS
-# ==========================================
+B. Crossref API
+   - Erişim: https://api.crossref.org/works
+   - Kapsam: Dünya genelinde DOI alan tüm akademik yayınevleri (Routledge, Brill,
+     Springer, De Gruyter vb.) ve Türkiye'de DergiPark bünyesindeki ilahiyat fakültesi
+     ve eğitim dergilerinin DOI kayıtları.
+   - API Durumu: Açık ve ücretsiz REST API.
 
-JOURNAL|British Journal of Religious Education|https://www.tandfonline.com/journals/cbre20
-JOURNAL|Journal of Beliefs and Values|https://www.tandfonline.com/journals/cjbv20
-JOURNAL|Religion and Education|https://www.tandfonline.com/journals/urel20
-JOURNAL|Journal of Religious Education|https://link.springer.com/journal/40839
-JOURNAL|Religious Education|https://www.tandfonline.com/journals/urea20
-JOURNAL|Journal of Moral Education|https://www.tandfonline.com/journals/cjme20
-JOURNAL|Educational Philosophy and Theory|https://www.tandfonline.com/journals/rept20
-JOURNAL|Studies in Philosophy and Education|https://link.springer.com/journal/11217
-JOURNAL|Journal of Aesthetic Education|https://www.journals.uchicago.edu/journals/jae
-JOURNAL|International Journal of Art and Design Education|https://onlinelibrary.wiley.com/journal/14768070
-JOURNAL|Ethics and Education|https://www.tandfonline.com/journals/ceae20
-JOURNAL|Journal of Philosophy of Education|https://onlinelibrary.wiley.com/journal/14679752
-JOURNAL|Teaching and Teacher Education|https://www.sciencedirect.com/journal/teaching-and-teacher-education
+2. AÇIK VE ETİK ERİŞİM DURUMU AÇIKLAMASI (UYARI VE KISITLAR):
+--------------------------------------------------------------------------------
+- Google Scholar: Bot engelleme (CAPTCHA / IP bloklama) sistemleri nedeniyle
+  resmi ve güvenilir bir API sunmamaktadır. Doğrudan taranamamaktadır.
+- Scopus / Web of Science: Ücretli kurumsal abonelik ve kısıtlı API anahtarı gerektirir.
+  Kamuya açık ve ücretsiz depolarda doğrudan çalıştırılamaz.
+- YÖK Tez Merkezi: Doğrudan genel bir REST API sunmamaktadır; bu nedenle 
+  tezlerin DOI almış veya OpenAlex/Crossref'te indekslenmiş olanları tespit edilir.
+- DergiPark ve TR Dizin: Makalelerinin büyük bölümü Crossref ve OpenAlex üzerinde
+  indekslendiğinden, kod bu makaleleri OpenAlex ve Crossref üzerinden yakalar.
 
-# ==========================================
-# GERMAN LANGUAGE JOURNALS
-# ==========================================
-
-JOURNAL|Religionspadagogische Beitrage|https://rpb-journal.de/index.php/rpb
-JOURNAL|Theo-Web|https://openjournals.fachportal-paedagogik.de/theo-web
-JOURNAL|Osterreichisches Religionspadagogisches Forum|https://www.oerf-journal.eu/index.php/oerf
-JOURNAL|Zeitschrift fur Padagogik und Theologie|https://www.degruyterbrill.com/journal/key/zpt/html
-JOURNAL|Katechetische Blatter|https://www.katbl.de/
-JOURNAL|Forschungsjournal Religionspadagogik|https://www.religionspaedagogik.net/
-
-# ==========================================
-# ACADEMIC DATABASES AND APIS
-# ==========================================
-
-API|OpenAlex|https://api.openalex.org/works
-API|Crossref|https://api.crossref.org/works
-API|ERIC|https://api.ies.ed.gov/eric/
-API|OpenAIRE|https://api.openaire.eu/search/publications
-API|DOAJ|https://doaj.org/api/search/articles
-API|Semantic Scholar|https://api.semanticscholar.org/graph/v1/paper/search
-API|BASE|https://api.base-search.net/
-
-# ==========================================
-# TURKISH ACADEMIC INDEXES
-# ==========================================
-
-CATALOG|DergiPark|https://dergipark.org.tr/
-CATALOG|TR Dizin|https://trdizin.gov.tr/
-CATALOG|YOK Ulusal Tez Merkezi|https://tez.yok.gov.tr/UlusalTezMerkezi/
-
-# ==========================================
-# INTERNATIONAL THESIS DATABASES
-# ==========================================
-
-CATALOG|ProQuest Dissertations|https://www.proquest.com/
-CATALOG|DART Europe|https://www.dart-europe.org/
-CATALOG|EThOS|https://ethos.bl.uk/
-CATALOG|OpenAIRE Theses|https://explore.openaire.eu/
-
-# ==========================================
-# THEOLOGY AND RELIGIOUS STUDIES
-# ==========================================
-
-CATALOG|Index Theologicus IxTheo|https://ixtheo.de/
-CATALOG|ATLA Religion Database|https://www.atla.com/
-CATALOG|WorldCat|https://search.worldcat.org/
-
-# ==========================================
-# GERMAN EDUCATION RESEARCH
-# ==========================================
-
-CATALOG|FIS Bildung|https://www.fachportal-paedagogik.de/
-CATALOG|Deutsche Nationalbibliothek|https://www.dnb.de/
-CATALOG|BASE German Research|https://www.base-search.net/
-
-# ==========================================
-# ADDITIONAL DISCOVERY SOURCES
-# ==========================================
-
-CATALOG|Google Scholar|https://scholar.google.com/
-CATALOG|Google Books|https://books.google.com/
-CATALOG|Scopus|https://www.scopus.com/
-CATALOG|Web of Science|https://www.webofscience.com/
-CATALOG|Religion and Education Collaborative|https://www.religionanded.com/resources/publishing/
+Her çalıştırmada raporda hangi API'ye ulaşıldığı ve kaç kayıt çekildiği şeffafça belirtilir.
