@@ -12,8 +12,8 @@ from email.mime.multipart import MIMEMultipart
 
 CONTACT_EMAIL = os.environ.get("GMAIL_ADDRESS", "").strip() or "academic.research.bot@gmail.com"
 USER_AGENT = f"GeceAjani/2.0 (mailto:{CONTACT_EMAIL})"
-GEMINI_DEFAULT_MODEL = "gemini-3.8-flash"
-GEMINI_FALLBACK_DEFAULT = "gemini-3.5-flash-lite"
+GEMINI_MODEL: "gemini-3.8-flash"
+GEMINI_FALLBACK_MODEL: "gemini-3.5-flash-lite"
 REQUEST_RETRIES = 3
 MAX_RESULTS_PER_QUERY = 15
 GEMINI_BATCH_SIZE = 5
