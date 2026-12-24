@@ -115,8 +115,10 @@ def gemini(prompt, api_key, model):
         answer="".join(p.get("text","") for p in data.get("candidates",[{}])[0].get("content",{}).get("parts",[]))
         if answer and model not in used_models: used_models.append(model)
         return answer
-    except Exception as e: source_status.append(f"Gemini {model} hatası: {str(e)[:150]}"); return ""
-
+    except Exception as e:
+    print(f"GEMINI GERÇEK HATA: {model} - {str(e)}")
+    source_status.append(f"Gemini {model} hatası: {str(e)[:300]}")
+    return ""
 def parse_array(raw):
     raw=re.sub(r"^```(?:json)?\s*|\s*```$","",(raw or "").strip())
     try:
