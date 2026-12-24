@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Akademik Literatür Tarama Ajanı
-Din Eğitimi ve İlişkili Alanlar Günlük Bülten Sistemi
-Tamamen Python Standart Kütüphanesi ile çalışır, harici paket gerektirmez.
+Akademik Literatür Tarama Ajanı - Din Eğitimi ve İlişkili Alanlar
+Gelişmiş Anahtar Kelime Taraması ve Sıkı Yapay Zeka Hakem Filtresi
 """
 
 import os
@@ -23,7 +22,10 @@ from email.mime.multipart import MIMEMultipart
 # ==========================================
 # AYARLAR VE YAPILANDIRMA
 # ==========================================
-USER_AGENT = "AcademicLiteratureBot/1.0 (mailto:academic-researcher@domain.local; Religious Education Research)"
+# GitHub Secrets'taki Gmail adresinizi otomatik alır; yoksa yedek adres kullanır
+CONTACT_EMAIL = os.environ.get("GMAIL_ADDRESS", "").strip() or "academic.research.bot@gmail.com"
+USER_AGENT = f"AcademicLiteratureBot/1.0 (mailto:{CONTACT_EMAIL}; Religious Education Research)"
+
 GEMINI_DEFAULT_MODEL = "gemini-2.5-flash"
 GEMINI_FALLBACK_DEFAULT = "gemini-1.5-flash"
 
@@ -36,19 +38,35 @@ RESEARCH_CATEGORIES = [
     "Estetik, Sanat ve Eğitim"
 ]
 
-# Arama terimleri (Hem Türkçe karakterli hem ASCII varyantları eklendi)
 SEARCH_QUERIES = [
-    # Din Eğitimi
-    "din eğitimi", "din egitimi", "religious education", "religionspädagogik",
-    "din öğretimi", "din ogretimi", "religionsunterricht",
-    # Din Eğitimi Felsefesi & Metodolojisi
-    "philosophy of religious education", "din eğitimi felsefesi",
-    "din eğitimi metodolojisi",
-    # Ahlak ve Değerler Eğitimi
-    "moral education", "values education", "ahlak eğitimi", "ahlak egitimi", 
-    "değerler eğitimi", "degerler egitimi",
-    # Dini Gelişim
-    "religious development", "religiöse entwicklung", "dini gelişim", "dini gelisim"
+    # A. Din Eğitimi
+    "din eğitimi bilimi", "din eğitimi", "din öğretimi", "dinî öğrenme", "dini öğrenme",
+    "karşılaştırmalı din eğitimi", "din eğitiminin bilimsel temelleri",
+    "Religious Education", "Religious Education Studies", "Religious Instruction",
+    "Religious Learning", "Comparative Religious Education",
+    "Religionspädagogik", "Religionsunterricht", "Religiöses Lernen", "Vergleichende Religionspädagogik",
+    
+    # B. Din Eğitimi Felsefesi ve Metodolojisi
+    "din eğitimi felsefesi", "din eğitimi metodolojisi", "din eğitimi araştırma yöntemleri",
+    "Philosophy of Religious Education", "Methodology of Religious Education",
+    "Philosophie der Religionspädagogik", "Methodologie der Religionspädagogik",
+    
+    # C. Eğitim Felsefesi
+    "eğitim felsefesi", "Philosophy of Education", "Bildungsphilosophie",
+    
+    # D. Ahlak ve Değerler Eğitimi
+    "ahlak eğitimi", "ahlak gelişimi", "değerler eğitimi", "karakter eğitimi",
+    "Moral Education", "Moral Development", "Values Education", "Character Education",
+    "Moralerziehung", "Werteerziehung", "Charakterbildung",
+    
+    # E. Dinî Gelişim ve Dinî Tecrübe
+    "dinî gelişim", "dini gelişim", "dinî tecrübe", "dini tecrübe", "dinî kimlik",
+    "Religious Development", "Religious Experience", "Religious Identity Formation",
+    "Religiöse Entwicklung", "Religiöse Erfahrung",
+    
+    # F. Estetik, Sanat ve Eğitim
+    "estetik ve din eğitimi", "din sanat ve eğitim", "din eğitiminde sanat",
+    "Aesthetics and Religious Education", "Ästhetik und Religionspädagogik"
 ]
 
 
@@ -62,8 +80,8 @@ def get_turkey_time():
     return utc_now.astimezone(timezone(turkey_offset))
 
 
-def http_request_json(url, headers=None, data_bytes=None, timeout=30, retries=2):
-    """Güvenli ve tekrar denemeli HTTP JSON istek fonksiyonu."""
+def http_request_json(url, headers=None, data_bytes=None, timeout=30, retries=3):
+    """Güvenli, 429 kota korumalı HTTP JSON istek fonksiyonu."""
     req_headers = {"User-Agent": USER_AGENT, "Accept": "application/json"}
     if headers:
         req_headers.update(headers)
@@ -77,8 +95,9 @@ def http_request_json(url, headers=None, data_bytes=None, timeout=30, retries=2)
                 return json.loads(content)
         except HTTPError as e:
             err_msg = f"HTTP Hatası {e.code}: {e.reason}"
+            # 429 alındığında sunucunun rahatlaması için artan süreyle bekle
             if e.code in [429, 500, 502, 503, 504] and attempt < retries:
-                time.sleep(3 * (attempt + 1))
+                time.sleep(5 * (attempt + 1))
                 continue
             return {"_error": err_msg, "_code": e.code}
         except URLError as e:
@@ -92,7 +111,7 @@ def http_request_json(url, headers=None, data_bytes=None, timeout=30, retries=2)
 
 
 def normalize_title(title):
-    """Metinleri karşılaştırmak için normalize eder."""
+    """Başlıkları karşılaştırmak için normalize eder."""
     if not title:
         return ""
     clean = re.sub(r"[^\w\s]", "", title.lower())
@@ -110,7 +129,7 @@ def fetch_previous_identifiers():
     seen_titles = set()
 
     if not token or not repo:
-        print("[Bilgi] GITHUB_TOKEN veya GITHUB_REPOSITORY bulunamadı. Arşiv taraması atlandı.")
+        print("[Bilgi] GITHUB_TOKEN veya GITHUB_REPOSITORY tanımlı değil. Arşiv okuma atlandı.")
         return seen_dois, seen_titles
 
     url = f"https://api.github.com/repos/{repo}/issues?state=all&per_page=100"
@@ -119,7 +138,7 @@ def fetch_previous_identifiers():
         "Accept": "application/vnd.github.v3+json"
     }
     
-    print("[İşlem] Önceki GitHub Issue arşivi taranıyor...")
+    print("[İşlem] Önceki bülten arşivi taranıyor...")
     res = http_request_json(url, headers=headers, timeout=30)
     if isinstance(res, list):
         for issue in res:
@@ -133,9 +152,6 @@ def fetch_previous_identifiers():
                 if len(t_norm) > 15:
                     seen_titles.add(t_norm)
         print(f"[Tamamlandı] Arşivden {len(seen_dois)} DOI ve {len(seen_titles)} başlık hafızaya alındı.")
-    else:
-        print(f"[Uyarı] Issue arşivi okunamadı: {res.get('_error', 'Bilinmeyen Hata')}")
-
     return seen_dois, seen_titles
 
 
@@ -147,15 +163,17 @@ def search_openalex(start_date, end_date):
     print("[İşlem] OpenAlex API taranıyor...")
     results = []
     base_url = "https://api.openalex.org/works"
-    
     date_filter = f"from_publication_date:{start_date.strftime('%Y-%m-%d')},to_publication_date:{end_date.strftime('%Y-%m-%d')}"
     
     for query in SEARCH_QUERIES:
         encoded_query = quote_plus(query)
-        # sort=publication_date:desc ile en yeni çalışmalar en başta gelir
-        url = f"{base_url}?search={encoded_query}&filter={date_filter}&sort=publication_date:desc&per_page=25"
-        data = http_request_json(url, timeout=30)
+        # OpenAlex Kibar Havuz için mailto parametresi eklendi
+        url = f"{base_url}?search={encoded_query}&filter={date_filter}&sort=publication_date:desc&per_page=15&mailto={quote_plus(CONTACT_EMAIL)}"
+        data = http_request_json(url, timeout=25)
         
+        # 429 engeline takılmamak için sorgular arası kısa mola
+        time.sleep(1)
+
         if "_error" in data:
             print(f"  [Uyarı] OpenAlex sorgu hatası ({query}): {data['_error']}")
             continue
@@ -169,16 +187,10 @@ def search_openalex(start_date, end_date):
             pub_year = w.get("publication_year")
             pub_date = w.get("publication_date")
             
-            authors = []
-            for authorship in w.get("authorships", []):
-                author_name = authorship.get("author", {}).get("display_name")
-                if author_name:
-                    authors.append(author_name)
-                    
+            authors = [a.get("author", {}).get("display_name") for a in w.get("authorships", []) if a.get("author", {}).get("display_name")]
             source = w.get("primary_location", {}).get("source", {})
             venue_name = source.get("display_name", "Belirtilmemiş") if source else "Belirtilmemiş"
             
-            # Özet (Inverted index'ten metne dönüştürme)
             abstract = ""
             inv_index = w.get("abstract_inverted_index")
             if inv_index:
@@ -189,10 +201,7 @@ def search_openalex(start_date, end_date):
                 word_positions.sort()
                 abstract = " ".join([wp[1] for wp in word_positions])
                 
-            doi = w.get("doi", "")
-            if doi.startswith("https://doi.org/"):
-                doi = doi.replace("https://doi.org/", "")
-                
+            doi = w.get("doi", "").replace("https://doi.org/", "").strip()
             landing_page = w.get("primary_location", {}).get("landing_page_url", "")
             if not landing_page and doi:
                 landing_page = f"https://doi.org/{doi}"
@@ -205,15 +214,15 @@ def search_openalex(start_date, end_date):
                 "date_str": pub_date or "",
                 "authors": ", ".join(authors) if authors else "Belirtilmemiş",
                 "venue": venue_name,
-                "type": w.get("type", "Makale / Çalışma"),
+                "type": w.get("type", "Makale"),
                 "language": w.get("language", "Belirtilmemiş"),
                 "abstract": abstract.strip() if abstract else "Özgün özet kayıtta bulunamadı.",
-                "doi": doi.strip(),
+                "doi": doi,
                 "url": landing_page or (f"https://doi.org/{doi}" if doi else "Bağlantı bulunamadı"),
                 "is_oa": w.get("open_access", {}).get("is_oa", False)
             })
             
-    print(f"[Tamamlandı] OpenAlex üzerinden {len(results)} aday kayıt toplandı.")
+    print(f"[Tamamlandı] OpenAlex üzerinden {len(results)} aday kayıt çekildi.")
     return results
 
 
@@ -222,15 +231,15 @@ def search_crossref(start_date, end_date):
     print("[İşlem] Crossref API taranıyor...")
     results = []
     base_url = "https://api.crossref.org/works"
-    
-    # Crossref'te tam gün filtresi yerine yıl filtresi çok daha güvenilirdir
     start_year = start_date.year
     
     for query in SEARCH_QUERIES:
         encoded_query = quote_plus(query)
-        url = f"{base_url}?query={encoded_query}&filter=from-pub-date:{start_year}&sort=published&order=desc&rows=25"
-        data = http_request_json(url, timeout=30)
+        url = f"{base_url}?query={encoded_query}&filter=from-pub-date:{start_year}&sort=published&order=desc&rows=15&mailto={quote_plus(CONTACT_EMAIL)}"
+        data = http_request_json(url, timeout=25)
         
+        time.sleep(1)
+
         if "_error" in data:
             print(f"  [Uyarı] Crossref sorgu hatası ({query}): {data['_error']}")
             continue
@@ -249,9 +258,7 @@ def search_crossref(start_date, end_date):
                 
             authors = []
             for a in item.get("author", []):
-                given = a.get("given", "")
-                family = a.get("family", "")
-                full = f"{given} {family}".strip()
+                full = f"{a.get('given', '')} {a.get('family', '')}".strip()
                 if full:
                     authors.append(full)
                     
@@ -264,7 +271,7 @@ def search_crossref(start_date, end_date):
             else:
                 abstract = "Özgün özet kayıtta bulunamadı."
                 
-            doi = item.get("DOI", "")
+            doi = item.get("DOI", "").strip()
             url = item.get("URL", f"https://doi.org/{doi}" if doi else "Bağlantı bulunamadı")
             
             results.append({
@@ -278,12 +285,12 @@ def search_crossref(start_date, end_date):
                 "type": item.get("type", "journal-article"),
                 "language": item.get("language", "Belirtilmemiş"),
                 "abstract": abstract,
-                "doi": doi.strip(),
+                "doi": doi,
                 "url": url,
                 "is_oa": False
             })
             
-    print(f"[Tamamlandı] Crossref üzerinden {len(results)} aday kayıt toplandı.")
+    print(f"[Tamamlandı] Crossref üzerinden {len(results)} aday kayıt çekildi.")
     return results
 
 
@@ -294,7 +301,6 @@ def deduplicate_and_filter(raw_records, seen_dois, seen_titles, start_date, end_
     """Kayıtları tekilleştirir ve tarih kontrolü yapar."""
     unique_records = []
     uncertain_records = []
-    
     current_dois = set(seen_dois)
     current_titles = set(seen_titles)
     
@@ -328,18 +334,14 @@ def deduplicate_and_filter(raw_records, seen_dois, seen_titles, start_date, end_
 
 
 # ==========================================
-# GEMINI DEĞERLENDİRME VE SINIFLANDIRMA
+# GEMINI DEĞERLENDİRME VE SIKI ELEME
 # ==========================================
 def evaluate_with_gemini(records):
-    """Gemini API ile akademik değerlendirme ve sınıflandırma yapar."""
+    """Sıkı hakem promptu ile alakasız tüm çalışmaları eler."""
     api_key = os.environ.get("GEMINI_API_KEY", "").strip()
     if not api_key:
-        print("[Bilgi] GEMINI_API_KEY bulunamadı. Yapay zeka adımı atlanıyor, kayıtlar doğrudan korunuyor.")
-        for r in records:
-            r["gemini_category"] = "Din Eğitimi"
-            r["tr_explanation"] = "API anahtarı olmadığı için otomatik özet üretilemedi."
-            r["importance"] = f"'{r.get('matched_query', 'Din Eğitimi')}' anahtar kelimesi ile tespit edilmiştir."
-        return records, "API Anahtarı Yok"
+        print("[Hata] GEMINI_API_KEY bulunamadı! Değerlendirme yapılamadı.")
+        return [], "API Anahtarı Yok"
 
     model_name = os.environ.get("GEMINI_MODEL", "").strip() or GEMINI_DEFAULT_MODEL
     fallback_model = os.environ.get("GEMINI_FALLBACK_MODEL", "").strip() or GEMINI_FALLBACK_DEFAULT
@@ -365,7 +367,7 @@ def evaluate_with_gemini(records):
         "DEĞERLENDİRME VE ÇIKTI KURALLARI:\n"
         "- Şüphede kaldığın veya eğitim boyutu zayıf/belirsiz olan çalışmaları KESİNLİKLE ELE (is_relevant: false).\n"
         "- Yanıtı SADECE geçerli bir JSON olarak ver:\n"
-        "{\"results\": [{\"id\": 0, \"is_relevant\": true, \"category\": \"Kategori Adı\", \"tr_explanation\": \"Çalışmanın din eğitimi/öğretimi bağlamındaki amacını ve konusunu anlatan 2-3 cümle\", \"importance\": \"Din eğitimi araştırmaları ve uygulaması açısından somut katkısını belirten 1-2 cümle\"}]}"
+        "{\"results\": [{\"id\": 0, \"is_relevant\": true, \"category\": \"Kategori Adı\", \"tr_explanation\": \"...\", \"importance\": \"...\"}]}"
     )
 
     for i in range(0, len(records), batch_size):
@@ -380,7 +382,7 @@ def evaluate_with_gemini(records):
                 "abstract": item["abstract"][:800]
             })
 
-        prompt = f"{system_instruction}\n\nİncelenecek Çalışmalar:\n{json.dumps(items_payload, ensure_ascii=False)}"
+        prompt = f"{system_instruction}\n\nİncelenecek Aday Çalışmalar:\n{json.dumps(items_payload, ensure_ascii=False)}"
         req_body = json.dumps({
             "contents": [{"parts": [{"text": prompt}]}],
             "generationConfig": {"response_mime_type": "application/json"}
@@ -391,19 +393,11 @@ def evaluate_with_gemini(records):
         res = http_request_json(url, headers=headers, data_bytes=req_body, timeout=60)
 
         if "_error" in res:
-            print(f"  [Uyarı] {model_name} hata verdi: {res['_error']}. Yedek model deneniyor...")
             url_fb = f"https://generativelanguage.googleapis.com/v1beta/models/{fallback_model}:generateContent"
             res = http_request_json(url_fb, headers=headers, data_bytes=req_body, timeout=60)
 
         if "_error" in res:
-            print(f"  [Hata] Gemini API çağrısı başarısız oldu. Kayıtlar elenmeden doğrudan rapora ekleniyor.")
-            # Hata durumunda kayıtları kaybetmemek için kurtarma mekanizması
-            for item in batch:
-                item_copy = item.copy()
-                item_copy["gemini_category"] = "Din Eğitimi"
-                item_copy["tr_explanation"] = "Yapay zeka analiz servisine ulaşılamadı. Özgün özet üzerinden inceleyiniz."
-                item_copy["importance"] = f"'{item.get('matched_query', 'Din Eğitimi')}' terimi ile eşleşti."
-                evaluated_studies.append(item_copy)
+            print(f"  [Uyarı] Gemini bağlantı hatası: {res['_error']}. Bu paket atlandı.")
             continue
 
         try:
@@ -414,20 +408,19 @@ def evaluate_with_gemini(records):
             
             for eval_res in parsed.get("results", []):
                 idx = eval_res.get("id")
-                if idx is not None and idx < len(batch) and eval_res.get("is_relevant", False):
+                if idx is not None and idx < len(batch) and eval_res.get("is_relevant") is True:
                     original_record = batch[idx].copy()
-                    original_record["gemini_category"] = eval_res.get("category", "Din Eğitimi")
+                    cat = eval_res.get("category", "").strip()
+                    if cat in RESEARCH_CATEGORIES:
+                        original_record["gemini_category"] = cat
+                    else:
+                        original_record["gemini_category"] = "Din Eğitimi"
+
                     original_record["tr_explanation"] = eval_res.get("tr_explanation", "Açıklama üretilemedi.")
                     original_record["importance"] = eval_res.get("importance", "Din eğitimi literatürü açısından önem taşımaktadır.")
                     evaluated_studies.append(original_record)
         except Exception as e:
-            print(f"  [Hata] Yanıt ayrıştırılamadı ({str(e)}). Kayıtlar doğrudan korunuyor.")
-            for item in batch:
-                item_copy = item.copy()
-                item_copy["gemini_category"] = "Din Eğitimi"
-                item_copy["tr_explanation"] = item["abstract"][:200] + "..."
-                item_copy["importance"] = "Anahtar kelime eşleşmesi ile listeye alındı."
-                evaluated_studies.append(item_copy)
+            print(f"  [Hata] Yapay zeka yanıtı ayrıştırılamadı: {str(e)}")
 
         time.sleep(2)
 
@@ -438,16 +431,16 @@ def evaluate_with_gemini(records):
 # RAPOR OLUŞTURMA (METİN VE HTML)
 # ==========================================
 def build_report_contents(evaluated_studies, uncertain_records, stats, start_date, end_date):
-    """Markdown ve HTML rapor içeriklerini üretir."""
+    """Rapor içeriklerini üretir."""
     date_str = end_date.strftime("%d.%m.%Y")
     period_str = f"{start_date.strftime('%d.%m.%Y')} – {end_date.strftime('%d.%m.%Y')}"
     
     md = [
-        f"# Günlük Akademik Literatür Raporu",
-        f"- **Rapor tarihi:** {date_str}",
-        f"- **Tarama dönemi:** {period_str}",
-        f"- **Toplanan aday kayıt sayısı:** {stats['total_collected']}",
-        f"- **Listeye alınan çalışma sayısı:** {len(evaluated_studies)}\n"
+        f"# Din Eğitimi ve İlişkili Alanlar Günlük Bülteni",
+        f"- **Rapor Tarihi:** {date_str}",
+        f"- **Kapsanan Dönem:** {period_str}",
+        f"- **İncelenen Toplam Aday:** {stats['total_collected']}",
+        f"- **Kriterlere Uygun Bulunan Çalışmalar:** {len(evaluated_studies)}\n"
     ]
 
     studies_by_cat = {cat: [] for cat in RESEARCH_CATEGORIES}
@@ -462,22 +455,22 @@ def build_report_contents(evaluated_studies, uncertain_records, stats, start_dat
         md.append(f"### {cat_name}\n")
         items = studies_by_cat[cat_name]
         if not items:
-            md.append("Bu kategoride yeni çalışma tespit edilmedi.\n")
+            md.append("Bu kategoride kriterlere uyan yeni çalışma tespit edilmedi.\n")
             continue
             
         for s in items:
             md.append(f"**{s['title']}**\n")
-            md.append(f"- **Yazar:** {s['authors']}")
-            md.append(f"- **Yayın yılı:** {s['year']}")
-            md.append(f"- **Dergi / Yayın Yeri:** {s['venue']}")
-            md.append(f"- **Eşleşen Terim:** `{s.get('matched_query', '-')}`")
+            md.append(f"- **Yazar(lar):** {s['authors']}")
+            md.append(f"- **Yayın Yılı:** {s['year']}")
+            md.append(f"- **Dergi / Yayın:** {s['venue']}")
+            md.append(f"- **Eşleşen Anahtar Terim:** `{s.get('matched_query', '-')}`")
             md.append(f"- **DOI:** {s['doi'] or 'Belirtilmemiş'}")
-            md.append(f"- **Bağlantı:** {s['url']}\n")
-            md.append("**Özet:**")
+            md.append(f"- **Erişim Bağlantısı:** {s['url']}\n")
+            md.append("**Özgün Özet:**")
             md.append(f"{s['abstract']}\n")
-            md.append("**Açıklama:**")
+            md.append("**Türkçe Açıklama:**")
             md.append(f"{s['tr_explanation']}\n")
-            md.append("**Önemi:**")
+            md.append("**Din Eğitimi Açısından Önemi:**")
             md.append(f"{s['importance']}\n")
             md.append("---\n")
 
@@ -503,14 +496,14 @@ def build_report_contents(evaluated_studies, uncertain_records, stats, start_dat
     </head>
     <body>
       <h1>Din Eğitimi Akademik Literatür Bülteni</h1>
-      <p><strong>Tarih:</strong> {date_str} | <strong>Aday Havuzu:</strong> {stats['total_collected']} | <strong>Raporlanan Çalışma:</strong> {len(evaluated_studies)}</p>
+      <p><strong>Tarih:</strong> {date_str} | <strong>Aday Havuzu:</strong> {stats['total_collected']} | <strong>Uygun Görülen:</strong> {len(evaluated_studies)}</p>
     """
 
     for cat_name in RESEARCH_CATEGORIES:
         items = studies_by_cat[cat_name]
         html += f"<h2>{cat_name}</h2>"
         if not items:
-            html += "<p><em>Bu kategoride yeni çalışma tespit edilmedi.</em></p>"
+            html += "<p><em>Bu kategoride yeni uygun çalışma tespit edilmedi.</em></p>"
             continue
 
         for s in items:
@@ -518,7 +511,7 @@ def build_report_contents(evaluated_studies, uncertain_records, stats, start_dat
             <div class="study-card">
               <div class="study-title">{s['title']}</div>
               <ul class="meta-list">
-                <li><strong>Yazar:</strong> {s['authors']} | <strong>Yıl:</strong> {s['year']}</li>
+                <li><strong>Yazar(lar):</strong> {s['authors']} | <strong>Yıl:</strong> {s['year']}</li>
                 <li><strong>Yayın Yeri:</strong> {s['venue']}</li>
                 <li><strong>Eşleşen Terim:</strong> <code>{s.get('matched_query', '-')}</code></li>
                 <li><strong>Bağlantı:</strong> <a href="{s['url']}" target="_blank">{s['url']}</a></li>
@@ -528,7 +521,7 @@ def build_report_contents(evaluated_studies, uncertain_records, stats, start_dat
                 <strong>Açıklama:</strong><br>{s['tr_explanation']}
               </div>
               <div class="section-box" style="background:#f0fff4; border-left: 3px solid #38a169;">
-                <strong>Önemi:</strong><br>{s['importance']}
+                <strong>Din Eğitimi Açısından Önemi:</strong><br>{s['importance']}
               </div>
             </div>
             """
@@ -541,25 +534,23 @@ def build_report_contents(evaluated_studies, uncertain_records, stats, start_dat
 # E-POSTA VE GITHUB ISSUE GÖNDERİMİ
 # ==========================================
 def send_email_report(subject, text_content, html_content):
-    """Gmail SSL üzerinden raporu e-posta olarak gönderir."""
+    """Raporu e-posta olarak iletir."""
     gmail_user = os.environ.get("GMAIL_ADDRESS", "").strip()
     gmail_pwd = os.environ.get("GMAIL_APP_PASSWORD", "").replace(" ", "").strip()
 
     if not gmail_user or not gmail_pwd:
-        print("[Bilgi] GMAIL_ADDRESS veya GMAIL_APP_PASSWORD eksik. E-posta adımı atlandı.")
+        print("[Bilgi] E-posta ayarları eksik. E-posta adımı atlandı.")
         return False
 
     msg = MIMEMultipart("alternative")
     msg["Subject"] = subject
     msg["From"] = gmail_user
     msg["To"] = gmail_user
-
     msg.attach(MIMEText(text_content, "plain", "utf-8"))
     msg.attach(MIMEText(html_content, "html", "utf-8"))
 
     try:
         context = ssl.create_default_context()
-        print("[İşlem] Gmail SMTP (Port 465 SSL) üzerinden e-posta gönderiliyor...")
         with smtplib.SMTP_SSL("smtp.gmail.com", 465, context=context, timeout=30) as server:
             server.login(gmail_user, gmail_pwd)
             server.sendmail(gmail_user, [gmail_user], msg.as_string())
@@ -571,12 +562,12 @@ def send_email_report(subject, text_content, html_content):
 
 
 def create_github_issue(title, body_text):
-    """Raporu GitHub üzerinde kalıcı Issue olarak arşivler."""
+    """Raporu GitHub'da kalıcı Issue olarak arşivler."""
     token = os.environ.get("GITHUB_TOKEN", "").strip()
     repo = os.environ.get("GITHUB_REPOSITORY", "").strip()
 
     if not token or not repo:
-        print("[Bilgi] GITHUB_TOKEN veya GITHUB_REPOSITORY eksik. Issue arşivi atlandı.")
+        print("[Bilgi] GitHub token/repo eksik. Issue arşivi atlandı.")
         return False
 
     url = f"https://api.github.com/repos/{repo}/issues"
@@ -587,14 +578,11 @@ def create_github_issue(title, body_text):
     }
     payload = json.dumps({"title": title, "body": body_text}).encode("utf-8")
 
-    print("[İşlem] GitHub Issue açılıyor...")
     res = http_request_json(url, headers=headers, data_bytes=payload, timeout=30)
     if "_error" not in res and "html_url" in res:
         print(f"[Tamamlandı] GitHub Issue oluşturuldu: {res['html_url']}")
         return True
-    else:
-        print(f"[Hata] Issue açılamadı: {res.get('_error', 'Bilinmeyen API Hatası')}")
-        return False
+    return False
 
 
 # ==========================================
@@ -602,7 +590,7 @@ def create_github_issue(title, body_text):
 # ==========================================
 def main():
     print("==================================================")
-    print("DİN EĞİTİMİ AKADEMİK LİTERATÜR AJANI BAŞLATILDI")
+    print("DİN EĞİTİMİ AKADEMİK LİTERATÜR AJANI ÇALIŞIYOR...")
     print("==================================================")
 
     now_tr = get_turkey_time()
@@ -612,13 +600,11 @@ def main():
         start_date = now_tr - timedelta(days=5 * 365.25)
         
     date_str = now_tr.strftime("%d.%m.%Y")
-    print(f"[Zaman] Türkiye Saati: {now_tr.strftime('%d.%m.%Y %H:%M:%S')}")
-    print(f"[Dönem] {start_date.strftime('%d.%m.%Y')} - {date_str} (Son 5 Yıl)")
 
-    # 1. Önceki raporlanan kayıtları al
+    # 1. Hafızadaki eski çalışmaları çek
     seen_dois, seen_titles = fetch_previous_identifiers()
 
-    # 2. Akademik kaynakları tara
+    # 2. Veritabanlarını tara
     raw_records = []
     stats = {"api_counts": {}, "total_collected": 0}
 
@@ -631,25 +617,24 @@ def main():
     raw_records.extend(crossref_records)
 
     stats["total_collected"] = len(raw_records)
-    print(f"[Toplam] Toplanan toplam ham aday kayıt: {len(raw_records)}")
+    print(f"[Toplam] Bulunan ham aday çalışma sayısı: {len(raw_records)}")
 
     if not raw_records:
-        print("[Uyarı] Hiçbir API'den kayıt alınamadı. İnternet bağlantısını veya sorguları kontrol edin.")
+        print("[Uyarı] Aday çalışma bulunamadı veya API limitine takıldı.")
         return
 
-    # 3. Tekilleştirme ve tarih kontrolü
+    # 3. Tekilleştir
     unique_records, uncertain_records = deduplicate_and_filter(
         raw_records, seen_dois, seen_titles, start_date, now_tr
     )
-    print(f"[Filtre] Tekil ve doğrulanmış aday sayısı: {len(unique_records)}")
-    print(f"[Filtre] Yılı kesin olmayan kayıt sayısı: {len(uncertain_records)}")
+    print(f"[Filtre] İncelenecek tekil çalışma sayısı: {len(unique_records)}")
 
-    # 4. Gemini ile değerlendir ve sınıflandır
-    print("[İşlem] Akademik sınıflandırma başlatılıyor...")
+    # 4. Yapay Zeka ile Hakem Değerlendirmesi Yap
+    print("[İşlem] Yapay zeka hakem değerlendirmesi ve eleme yapılıyor...")
     evaluated_studies, gemini_status = evaluate_with_gemini(unique_records)
-    print(f"[Tamamlandı] Raporlanacak akademik çalışma sayısı: {len(evaluated_studies)}")
+    print(f"[Tamamlandı] Kriterleri geçen çalışma sayısı: {len(evaluated_studies)}")
 
-    # 5. Raporları hazırla
+    # 5. Raporu Hazırla
     md_report, html_report = build_report_contents(
         evaluated_studies, uncertain_records, stats, start_date, now_tr
     )
@@ -664,7 +649,7 @@ def main():
     create_github_issue(issue_title, md_report)
 
     print("==================================================")
-    print("AJAN ÇALIŞMASINI BAŞARIYLA TAMAMLADI.")
+    print("AJAN İŞLEMİ BAŞARIYLA BİTİRDİ.")
     print("==================================================")
 
 
