@@ -72,7 +72,7 @@ KABUL EDİLEBİLİR ALTI KATEGORİ:
 KESİNLİKLE ELE: Eğitim boyutu bulunmayan saf kelam, hadis, fıkıh, tefsir
 ve teoloji; genel dinler/mezhepler tarihi, siyasi tarih, etnik kimlik,
 genel din sosyolojisi; din/ahlak/maneviyatla bağlantısı olmayan genel eğitim.
-Yalnızca başlık benzerliği yeterli değildir. Özet yoksa veya eğitimsel bağ
+Yalnızca başlık benzerliği yeterli değildir. Eğitimsel bağ
 belirsizse ELE. İçerikte olmayan bulgu, amaç veya yöntem uydurma.
 
 Yalnızca aşağıdaki JSON biçiminde yanıt ver; Markdown kod bloğu kullanma:
