@@ -1,8 +1,9 @@
-name: Gece Ajanı
+name: Gunluk Din Egitimi Literatur Tarama Ajani
 
 on:
   schedule:
-    - cron: "0 4 * * *"
+    # Türkiye Saati (UTC+3) ile her sabah 07:00 (UTC 04:00)
+    - cron: '0 4 * * *'
   workflow_dispatch:
 
 permissions:
@@ -10,23 +11,25 @@ permissions:
   issues: write
 
 jobs:
-  run-agent:
+  tara_ve_raporla:
     runs-on: ubuntu-latest
+
     steps:
       - name: Depoyu Klonla
-        uses: actions/checkout@v5
+        uses: actions/checkout@v4
 
-      - name: Python Kurulumu
-        uses: actions/setup-python@v6
+      - name: Python 3.12 Kurulumu
+        uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version: '3.12'
 
-      - name: Gece Ajanını Çalıştır
+      - name: Akademik Ajanı Çalıştır
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          GEMINI_MODEL: "gemini-4-hydrogen"
-          GEMINI_FALLBACK_MODEL: "gemini-3.8-flash"
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL || 'gemini-2.5-flash' }}
+          GEMINI_FALLBACK_MODEL: ${{ vars.GEMINI_FALLBACK_MODEL || 'gemini-1.5-flash' }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GMAIL_ADDRESS: ${{ secrets.GMAIL_ADDRESS }}
           GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
-        run: python ajan.py
+        run: |
+          python ajan.py
