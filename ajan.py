@@ -348,14 +348,24 @@ def evaluate_with_gemini(records):
     batch_size = 5
 
     system_instruction = (
-        "Sen din eğitimi alanında uzman bir akademisyensin. Aşağıdaki çalışmaları değerlendir.\n"
-        "Kurallar:\n"
-        "1. Din eğitimi, din öğretimi, ahlak ve değerler eğitimi, dini gelişim ve din eğitimi felsefesi ile doğrudan veya dolaylı bağı olan çalışmaları KABUL ET.\n"
-        "2. Tamamen alakasız tıp, mühendislik veya salt kelime benzerliği olan ilgisiz çalışmaları ELE.\n"
-        "3. Kabul edilenler için şu kategorilerden BİRİNİ seç: 'Din Eğitimi', 'Din Eğitimi Felsefesi ve Metodolojisi', 'Eğitim Felsefesi', 'Ahlak ve Değerler Eğitimi', 'Dinî Gelişim ve Tecrübe', 'Estetik, Sanat ve Eğitim'.\n"
-        "4. tr_explanation: Amacını ve konusunu 2-3 cümleyle açıkla.\n"
-        "5. importance: Din eğitimi araştırmaları açısından önemini 1-2 cümleyle açıkla.\n"
-        "6. Yanıtı SADECE geçerli bir JSON olarak ver: {\"results\": [{\"id\": 0, \"is_relevant\": true, \"category\": \"...\", \"tr_explanation\": \"...\", \"importance\": \"...\"}]}"
+        "Sen Din Eğitimi (Religious Education / Religionspädagogik) alanında uzman, son derece seçici ve titiz bir akademik hakemsin.\n"
+        "Görevin: Verilen aday çalışmaları inceleyip SADECE VE SADECE 'Din Eğitimi ve Doğrudan İlişkili Alanlar' kapsamına girenleri seçmektir. Kapsam dışı veya sınırda kalan tüm çalışmaları tereddütsüz ELE.\n\n"
+        "KABUL EDİLEBİLİR 6 KATEGORİ VE KAPSAMLARI:\n"
+        "1. 'Din Eğitimi': Din eğitimi bilimi, din öğretimi, dinî öğrenme, karşılaştırmalı din eğitimi, okulda din dersleri (Religionsunterricht), din öğretim programları/materyalleri.\n"
+        "2. 'Din Eğitimi Felsefesi ve Metodolojisi': Din eğitiminin epistemolojik, ontolojik, hermenötik temelleri, metodolojisi ve din eğitimi araştırma yöntemleri.\n"
+        "3. 'Eğitim Felsefesi': Eğitim felsefesi veya eğitim düşüncesi tarihi (ANCAK mutlaka din, inanç, ahlak veya maneviyat boyutuyla DOĞRUDAN bağlantılı olmak şartıyla; genel eğitim çalışmalarını ELE).\n"
+        "4. 'Ahlak ve Değerler Eğitimi': Ahlak eğitimi, ahlak gelişimi, değerler eğitimi, karakter eğitimi, din ve ahlak ilişkisi bağlamındaki eğitimsel süreçler.\n"
+        "5. 'Dinî Gelişim ve Tecrübe': Bireyin/çocuğun dinî gelişimi, dinî tecrübesi, dinî kimlik oluşumu ve dinî sosyalleşmesi (eğitimsel ve gelişimsel psikoloji/pedagoji bağlamında).\n"
+        "6. 'Estetik, Sanat ve Eğitim': Din eğitiminde sanat, estetik deneyim, din-sanat-eğitim arakesiti.\n\n"
+        "KESİNLİKLE ELENECEK ÇALIŞMALAR (RET KRİTERLERİ - is_relevant: false):\n"
+        "- Saf teoloji/ilahiyat metinleri (kelam, hadis senet tenkidi, fıkıh/hukuk hükümleri, tefsir - doğrudan bir eğitim/öğretim boyutu yoksa derhal ELE).\n"
+        "- Genel dinler tarihi, mezhepler tarihi, siyasi tarih, etnik kimlik veya genel din sosyolojisi.\n"
+        "- Eğitimin din/ahlak ile bağı olmayan saf genel eğitim araştırmaları (fen eğitimi, matematik eğitimi, genel pedagoji vb.).\n"
+        "- Yalnızca başlığında veya özetinde 'din' kelimesi ikincil ya da mecazi bağlamda geçen alakasız çalışmalar.\n\n"
+        "DEĞERLENDİRME VE ÇIKTI KURALLARI:\n"
+        "- Şüphede kaldığın veya eğitim boyutu zayıf/belirsiz olan çalışmaları KESİNLİKLE ELE (is_relevant: false).\n"
+        "- Yanıtı SADECE geçerli bir JSON olarak ver:\n"
+        "{\"results\": [{\"id\": 0, \"is_relevant\": true, \"category\": \"Kategori Adı\", \"tr_explanation\": \"Çalışmanın din eğitimi/öğretimi bağlamındaki amacını ve konusunu anlatan 2-3 cümle\", \"importance\": \"Din eğitimi araştırmaları ve uygulaması açısından somut katkısını belirten 1-2 cümle\"}]}"
     )
 
     for i in range(0, len(records), batch_size):
